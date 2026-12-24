@@ -1,0 +1,18 @@
+<Window x:Class="Sts2Launcher.PublishWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Додати персонажа в репозиторій" Width="680" SizeToContent="Height" ResizeMode="NoResize" Background="{StaticResource Bg}" WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="14.5">
+  <StackPanel Margin="22,16,22,18">
+    <TextBlock Style="{StaticResource Small}" Margin="0,0,0,14" Text="Для автора модів. Новий персонаж з'явиться в лаунчері в усіх, хто користується цим репозиторієм. Щоб випустити оновлення, збільш версію у файлі .json мода й додай його ще раз."/>
+    <TextBlock Text="Тека мода (з файлами .json, .dll, .pck)"/>
+    <DockPanel Margin="0,4,0,10"><Button DockPanel.Dock="Right" Content="Вибрати…" Click="PickMod" Margin="8,0,0,0"/><TextBox x:Name="ModBox"/></DockPanel>
+    <TextBlock Text="Ім'я персонажа (порожнє: візьму з мода)"/>
+    <TextBox x:Name="NameBox" Margin="0,4,0,10"/>
+    <TextBlock Text="Короткий опис (порожній: візьму з мода)"/>
+    <TextBox x:Name="AboutBox" Margin="0,4,0,10" TextWrapping="Wrap" MinLines="2"/>
+    <TextBlock Text="Картинка для списку, PNG або JPG"/>
+    <DockPanel Margin="0,4,0,10"><Button DockPanel.Dock="Right" Content="Вибрати…" Click="PickImage" Margin="8,0,0,0"/><TextBox x:Name="ImageBox"/></DockPanel>
+    <TextBlock Text="Копія репозиторію на цьому комп'ютері"/>
+    <DockPanel Margin="0,4,0,14"><Button DockPanel.Dock="Right" Content="Вибрати…" Click="PickRepo" Margin="8,0,0,0"/><TextBox x:Name="RepoBox"/></DockPanel>
+    <TextBlock x:Name="State" Margin="0,0,0,12"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="OnlyPack" Content="Лише підготувати файли" Click="Pack" Margin="0,0,8,0"/><Button x:Name="PackPush" Content="Підготувати й викласти на GitHub" Click="PackAndPush" Background="{StaticResource Red}"/></StackPanel>
+  </StackPanel>
+</Window>

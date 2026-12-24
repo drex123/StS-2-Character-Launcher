@@ -1,0 +1,11 @@
+{
+  "id": "LauncherOptions",
+  "name": "Налаштування лаунчера",
+  "author": "Severyn mod project",
+  "description": "Галочки з лаунчера: герої, режими, піднесення, карти. Збереження не змінює.",
+  "version": "1.0.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": true,
+  "min_game_version": "0.115.0"
+}
