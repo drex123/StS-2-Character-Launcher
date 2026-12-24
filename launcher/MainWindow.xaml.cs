@@ -47,7 +47,7 @@ namespace Sts2Launcher
         TextBlock Small(string t) => new TextBlock { Text = t, Style = (Style)FindResource("Small") };
         static StackPanel Stack(params UIElement[] all) { var p = new StackPanel(); foreach (var a in all) p.Children.Add(a); return p; }
 
-        async Task Refresh() => await Work(async () => { Say("Завантажую список персонажів…", -1); await L.Load(); }, "");
+        async Task Refresh() => await Work(async () => { Say("Завантажую списки персонажів…", -1); await L.Load(); }, "");
         async Task Work(Func<Task> what, string done)
         {
             if (_busy) return; _busy = true; Lock(false);
@@ -69,11 +69,19 @@ namespace Sts2Launcher
         {
             var here = L.Installed(); var ver = L.GameVersion();
             GameLine.Text = Launcher.IsGame(L.Set.Game) ? $"Версія {ver} · {L.Set.Game}" : "Гру не знайдено. Вкажи її теку в налаштуваннях.";
-            var note = L.Problem; if (note == "" && L.Cat.characters.Count == 0) note = "У репозиторії поки немає персонажів.";
-            Notice.Text = note; NoticeBox.Visibility = note == "" ? Visibility.Collapsed : Visibility.Visible;
-            Heroes.Children.Clear(); Others.Children.Clear();
-            foreach (var h in L.Cat.characters) Heroes.Children.Add(Card(h, here.FirstOrDefault(m => m.Id == h.id), ver));
-            foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && L.Cat.characters.All(h => h.id != m.Id)))
+            Authors.Children.Clear(); Others.Children.Clear();
+            foreach (var shelf in L.Shelves)
+            {
+                var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8), LastChildFill = false };
+                head.Children.Add(new TextBlock { Text = "Автор: " + shelf.Author, Style = (Style)FindResource("H"), Margin = new Thickness(0) });
+                if (shelf.Link != "") { var go = Small2("Сторінка на GitHub", () => Process.Start(shelf.Link)); go.Margin = new Thickness(12, 0, 0, 0); head.Children.Add(go); }
+                Authors.Children.Add(head);
+                if (shelf.Problem != "") Authors.Children.Add(new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 14), Child = Small(shelf.Problem) });
+                var cards = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) }; Authors.Children.Add(cards);
+                foreach (var h in shelf.Heroes) cards.Children.Add(Card(h, here.FirstOrDefault(m => m.Id == h.id), ver));
+            }
+            if (L.Shelves.Count == 0 && !_busy) Authors.Children.Add(Small("Не вказано жодного репозиторію. Додай його в налаштуваннях."));
+            foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && L.Heroes.All(h => h.id != m.Id && L.Former(h)?.Id != m.Id)))
             {
                 var c = new CheckBox { Content = Stack(Line(m.Name + "  " + m.Version, 14.5)), IsChecked = L.Wanted(m.Id, m.On), Margin = new Thickness(0, 4, 0, 4) }; AutomationProperties.SetName(c, m.Name);
                 c.Click += (s, e) => { L.Set.Mods[m.Id] = c.IsChecked == true; L.Save(); Summary(); }; Others.Children.Add(c);
@@ -83,12 +91,13 @@ namespace Sts2Launcher
         }
         void Summary()
         {
-            var here = L.Installed(); int heroes = L.Cat.characters.Count(h => { var m = here.FirstOrDefault(x => x.Id == h.id); return L.Wanted(h.id, m != null && m.On); });
+            var here = L.Installed(); int heroes = L.Heroes.Count(h => { var m = here.FirstOrDefault(x => x.Id == h.id); return L.Mine(h) && L.Ticked(h, m); });
             PlayNote.Text = $"персонажів: {heroes}, галочок: {L.Set.Options.Count}";
         }
         UIElement Card(Hero h, InstalledMod m, string game)
         {
-            bool on = L.Wanted(h.id, m != null && m.On), update = L.HasUpdate(h, m);
+            var rival = L.Rival(h); if (rival != null) m = null; // the same mod id is already taken by another author
+            bool on = rival == null && L.Ticked(h, m), update = L.HasUpdate(h, m);
             var pic = new Border { Height = 172, CornerRadius = new CornerRadius(8, 8, 0, 0), Background = (Brush)FindResource("Line") };
             try
             {
@@ -103,8 +112,9 @@ namespace Sts2Launcher
             var tick = new CheckBox { IsChecked = on, Content = Stack(new TextBlock { Text = h.name, FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, -3, 0, 0) }) }; AutomationProperties.SetName(tick, h.name);
             var body = Stack(tick, new TextBlock { Text = h.description, Margin = new Thickness(0, 8, 0, 8) }, Small(state)); body.Margin = new Thickness(14, 12, 14, 14);
             if (game != "" && !string.IsNullOrEmpty(h.min_game_version) && Files.Compare(game, h.min_game_version) < 0) body.Children.Add(new TextBlock { Text = $"Потрібна гра {h.min_game_version} або новіша", Foreground = (Brush)FindResource("Gold"), FontSize = 12.5 });
+            if (rival != null) { body.Children.Add(new TextBlock { Text = $"Мод із таким самим ідентифікатором ({h.id}) вже є в автора {rival.Author}. Разом вони не працюють.", Foreground = (Brush)FindResource("Gold"), FontSize = 12.5 }); tick.IsEnabled = false; }
             var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-            if (m == null || update) row.Children.Add(Small2(m == null ? "Завантажити" : "Оновити", async () => await Work(async () => { await L.Install(h, Say); L.Set.Mods[h.id] = true; L.Save(); }, "Готово: " + h.name)));
+            if (rival == null && (m == null || update)) row.Children.Add(Small2(m == null ? "Завантажити" : "Оновити", async () => await Work(async () => { await L.Install(h, Say); L.Set.Mods[h.id] = true; L.Save(); }, "Готово: " + h.name)));
             if (m != null) row.Children.Add(Small2("Видалити файли", async () =>
             {
                 if (MessageBox.Show(this, $"Видалити файли персонажа «{h.name}» з гри?\n\nВерсію {m.Version} буде стерто. З репозиторію можна завантажити {h.version}. Збереження лишаться.", "Лаунчер", MessageBoxButton.OKCancel) == MessageBoxResult.OK)
@@ -134,7 +144,7 @@ namespace Sts2Launcher
         async void ShowSettings(object s, RoutedEventArgs e)
         {
             bool open = SettingsPage.Visibility != Visibility.Visible;
-            if (open) { GameBox.Text = L.Set.Game; RepoBox.Text = L.Set.Repo; UpdateBox.IsChecked = L.Set.Update; CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
+            if (open) { GameBox.Text = L.Set.Game; RepoBox.Text = string.Join("\r\n", L.Set.Repos); UpdateBox.IsChecked = L.Set.Update; CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
             bool other = false; if (!open) other = TakeSettings();
             SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed; MainPage.Visibility = open ? Visibility.Collapsed : Visibility.Visible; SettingsButton.Content = open ? "Готово" : "Налаштування";
             if (other) await Refresh(); else Draw();
@@ -142,7 +152,7 @@ namespace Sts2Launcher
         bool TakeSettings()
         {
             if (SettingsPage.Visibility != Visibility.Visible) return false;
-            bool other = L.Set.Repo != RepoBox.Text.Trim(); L.Set.Repo = RepoBox.Text.Trim(); L.Set.Game = GameBox.Text.Trim(); L.Set.Update = UpdateBox.IsChecked == true; L.Set.CloseAfter = CloseBox.IsChecked == true; L.Set.Backup = BackupBox.IsChecked == true; L.Save(); return other;
+            var repos = RepoBox.Text.Split('\r', '\n').Select(r => r.Trim().TrimEnd('/')).Where(r => r != "").Distinct().ToList(); bool other = !repos.SequenceEqual(L.Set.Repos); L.Set.Repos = repos; L.Set.Game = GameBox.Text.Trim(); L.Set.Update = UpdateBox.IsChecked == true; L.Set.CloseAfter = CloseBox.IsChecked == true; L.Set.Backup = BackupBox.IsChecked == true; L.Save(); return other;
         }
         void PickGame(object s, RoutedEventArgs e)
         {

@@ -24,14 +24,23 @@ namespace Sts2Launcher
         public string id = "", name = "", version = "", author = "", description = "", image = "", character_id = "", min_game_version = "", sha256 = "";
         public long size;
         public List<string> parts = new List<string>();
+        /// <summary>Mod ids this character had before it was renamed.</summary>
+        public List<string> replaces = new List<string>();
+        /// <summary>The repository it was read from.</summary>
+        [ScriptIgnore] public string From = "";
     }
     public class Catalog { public int format = 1; public List<Hero> characters = new List<Hero>(); }
 
+    /// <summary>One author's repository and what was read from it.</summary>
+    public class Shelf { public string Repo = "", Author = "", Link = "", Problem = ""; public List<Hero> Heroes = new List<Hero>(); }
+
     public class Settings
     {
-        public string Repo = Defaults.Repo, Game = "", Saves = "", Driver = "", PublishRepo = "";
+        public string Repo = "" /* version 1.0 had a single one */, Game = "", Saves = "", Driver = "", PublishRepo = "", PublishTo = "";
         public Dictionary<string, bool> Mods = new Dictionary<string, bool>();
-        public List<string> Options = new List<string>();
+        public List<string> Options = new List<string>(), Repos = new List<string>();
+        /// <summary>Mod id: the repository it was installed from. Only that author may update it.</summary>
+        public Dictionary<string, string> From = new Dictionary<string, string>();
         public bool Update = true, Backup = true, CloseAfter = false, OldUnlockMoved = false;
     }
 
@@ -97,6 +106,7 @@ namespace Sts2Launcher
     {
         static readonly HttpClient Http = Client();
         readonly string _root; readonly bool _web;
+        public readonly string Author, Link = "";
         static HttpClient Client()
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -106,9 +116,10 @@ namespace Sts2Launcher
         {
             repo = (repo ?? "").Trim().TrimEnd('/');
             if (repo == "") throw new Oops("Не вказано репозиторій із персонажами. Впиши його в налаштуваннях у вигляді «власник/назва».");
-            if (Directory.Exists(repo) && Path.IsPathRooted(repo)) { _root = repo; return; }
+            if (Directory.Exists(repo) && Path.IsPathRooted(repo)) { _root = repo; Author = Path.GetFileName(repo); return; }
             _web = true;
             var m = Regex.Match(repo, @"^(?:https?://github\.com/)?([\w.-]+)/([\w.-]+?)(?:\.git)?$");
+            Author = m.Success ? m.Groups[1].Value : repo; if (m.Success) Link = $"https://github.com/{m.Groups[1].Value}/{m.Groups[2].Value}";
             _root = m.Success ? $"https://raw.githubusercontent.com/{m.Groups[1].Value}/{m.Groups[2].Value}/HEAD" : repo;
             if (!_root.StartsWith("http")) throw new Oops("Адресу репозиторію не розпізнано: " + repo);
         }
@@ -117,7 +128,7 @@ namespace Sts2Launcher
             if (!_web) return File.ReadAllText(Path.Combine(_root, path));
             using (var r = await Http.GetAsync($"{_root}/{path}?t={DateTime.UtcNow.Ticks}"))
             {
-                if (r.StatusCode == HttpStatusCode.NotFound) throw new Oops("Репозиторій не знайдено або він приватний. Лаунчер читає лише публічні репозиторії.");
+                if (r.StatusCode == HttpStatusCode.NotFound) throw new Oops("Персонажів поки немає: репозиторій порожній або закритий.");
                 r.EnsureSuccessStatusCode(); return Encoding.UTF8.GetString(await r.Content.ReadAsByteArrayAsync());
             }
         }
@@ -146,8 +157,18 @@ namespace Sts2Launcher
     {
         public const string AppId = "2868840", OptionsMod = "LauncherOptions", OldUnlock = "SeverynUnlockAllCharacters";
         public Settings Set = new Settings();
-        public Catalog Cat = new Catalog();
-        public bool Offline; public string Problem = "";
+        public List<Shelf> Shelves = new List<Shelf>();
+        /// <summary>Every character once. When two authors use the same mod id, the installed one counts, else the first in the list.</summary>
+        public List<Hero> Heroes => Shelves.SelectMany(s => s.Heroes).Where(Mine).ToList();
+        public bool Mine(Hero h) => Rival(h) == null;
+        public Shelf Rival(Hero h)
+        {
+            var all = Shelves.Where(s => s.Heroes.Any(x => Same(x.id, h.id))).ToList(); string from; Set.From.TryGetValue(h.id, out from);
+            var owner = all.FirstOrDefault(s => Same(s.Repo, from));
+            if (owner == null && from != null && Set.Repos.Any(r => Same(r, from))) owner = new Shelf { Repo = from, Author = from }; // its author's list is not readable right now
+            owner = owner ?? all.First(); return Same(owner.Repo, h.From) ? null : owner;
+        }
+        static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         string SetFile => Path.Combine(Files.Data, "settings.json");
         string Cache => Path.Combine(Files.Data, "cache");
         public string Mods => Path.Combine(Set.Game, "mods");
@@ -163,7 +184,9 @@ namespace Sts2Launcher
             try { if (File.Exists(SetFile)) Set = Json.Read<Settings>(File.ReadAllText(SetFile)) ?? new Settings(); }
             catch (Exception e) { Files.Log("settings: " + e.Message); }
             Set.Mods = Set.Mods ?? new Dictionary<string, bool>(); Set.Options = Set.Options ?? new List<string>();
-            if (string.IsNullOrWhiteSpace(Set.Repo)) Set.Repo = Defaults.Repo;
+            Set.From = Set.From ?? new Dictionary<string, string>(); Set.Repos = Set.Repos ?? new List<string>();
+            if (Set.Repos.Count == 0) { Set.Repos.AddRange(Defaults.Repos); if (!string.IsNullOrWhiteSpace(Set.Repo) && !Set.Repos.Any(r => Same(r, Set.Repo))) Set.Repos.Add(Set.Repo); }
+            Set.Repo = "";
             if (!IsGame(Set.Game)) Set.Game = FindGame() ?? "";
         }
         public void Save() { File.WriteAllText(SetFile, Json.Write(Set)); }
@@ -233,34 +256,65 @@ namespace Sts2Launcher
         // ---------- catalog ----------
         public async Task Load()
         {
-            Offline = false; Problem = ""; var file = Path.Combine(Cache, "catalog.json"); Directory.CreateDirectory(Cache);
+            Directory.CreateDirectory(Cache);
+            Shelves = (await Task.WhenAll(Set.Repos.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase).Select(Read))).ToList();
+            foreach (var m in Installed()) { var h = Heroes.FirstOrDefault(x => x.id == m.Id); if (h != null && !Set.From.ContainsKey(m.Id)) Set.From[m.Id] = h.From; }
+            Save();
+        }
+        /// <summary>The installed mod that this character replaces under its new id. Another author's mod is never taken.</summary>
+        public InstalledMod Former(Hero h)
+        {
+            if (h.replaces.Count == 0 || !Mine(h)) return null;
+            return Installed().FirstOrDefault(m => { string from; return h.replaces.Contains(m.Id) && !Heroes.Any(x => Same(x.id, m.Id)) && (!Set.From.TryGetValue(m.Id, out from) || Same(from, h.From)); });
+        }
+        void Retire(Hero h, InstalledMod old)
+        {
+            var keep = Path.Combine(Off, ".previous", old.Id); Directory.CreateDirectory(Path.GetDirectoryName(keep));
+            if (Directory.Exists(keep)) Directory.Delete(keep, true); Directory.Move(old.Dir, keep);
+            Set.Mods.Remove(old.Id); Set.From.Remove(old.Id); Save(); Files.Log($"{old.Id} replaced by {h.id}");
+        }
+        /// <summary>The tick for a character; a renamed one takes over the tick of its former id.</summary>
+        public bool Ticked(Hero h, InstalledMod m)
+        {
+            var old = m == null && !Set.Mods.ContainsKey(h.id) ? Former(h) : null;
+            return old != null ? Wanted(old.Id, old.On) : Wanted(h.id, m != null && m.On);
+        }
+        async Task<Shelf> Read(string repo)
+        {
+            var shelf = new Shelf { Repo = repo, Author = repo }; var file = Path.Combine(Cache, Plain(repo) + "-catalog.json");
             try
             {
-                var src = new Source(Set.Repo); var text = await src.Text("catalog.json"); Cat = Check(Json.Read<Catalog>(text)); File.WriteAllText(file, text);
-                foreach (var h in Cat.characters)
+                var src = new Source(repo); shelf.Author = src.Author; shelf.Link = src.Link;
+                var text = await src.Text("catalog.json"); shelf.Heroes = Check(Json.Read<Catalog>(text), repo).characters; File.WriteAllText(file, text);
+                foreach (var h in shelf.Heroes)
                     try
                     {
                         if (h.image == "" || File.Exists(ImageFile(h))) continue;
                         using (var m = new MemoryStream()) { await src.Fetch(h.image, m, null); File.WriteAllBytes(ImageFile(h), m.ToArray()); }
                     }
                     catch (Exception e) { Files.Log("image " + h.id + ": " + e.Message); }
+                if (shelf.Heroes.Count == 0) shelf.Problem = "Персонажів поки немає.";
             }
+            catch (Oops e) { shelf.Problem = e.Message; Files.Log("catalog " + repo + ": " + e.Message); }
             catch (Exception e)
             {
-                Files.Log("catalog: " + e); Offline = true; Problem = e is Oops ? e.Message : "Не вдалося зв'язатися з GitHub. Встановлені персонажі працюють і без мережі.";
-                Cat = new Catalog();
-                try { if (File.Exists(file)) Cat = Check(Json.Read<Catalog>(File.ReadAllText(file))); } catch { }
+                Files.Log("catalog " + repo + ": " + e); shelf.Problem = "Не вдалося зв'язатися з GitHub. Встановлені персонажі працюють і без мережі.";
+                try { if (File.Exists(file)) shelf.Heroes = Check(Json.Read<Catalog>(File.ReadAllText(file)), repo).characters; } catch { }
             }
+            return shelf;
         }
-        static Catalog Check(Catalog c)
+        static string Plain(string s) => Regex.Replace(s ?? "", "[^A-Za-z0-9-]", "_");
+        static Catalog Check(Catalog c, string repo)
         {
             if (c == null || c.characters == null) throw new Oops("Список персонажів у репозиторії пошкоджено.");
             if (c.format > 1) throw new Oops("Репозиторій потребує новішої версії лаунчера.");
             c.characters = c.characters.Where(h => h != null && Files.GoodId(h.id) && h.parts != null && h.parts.Count > 0 && h.parts.All(Files.GoodPath) && (string.IsNullOrEmpty(h.image) || Files.GoodPath(h.image))).ToList();
-            foreach (var h in c.characters) h.image = h.image ?? "";
+            // the launcher's own mods cannot come from outside
+            c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
+            foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.From = repo; }
             return c;
         }
-        public string ImageFile(Hero h) => Path.Combine(Cache, h.id + "-" + h.version.Replace('.', '_') + Path.GetExtension(h.image));
+        public string ImageFile(Hero h) => Path.Combine(Cache, Plain(h.From) + "-" + h.id + "-" + Plain(h.version) + Path.GetExtension(h.image));
 
         public async Task Install(Hero h, Action<string, double> say)
         {
@@ -268,7 +322,7 @@ namespace Sts2Launcher
             var temp = Path.Combine(Off, ".download"); if (Directory.Exists(temp)) Directory.Delete(temp, true); Directory.CreateDirectory(temp);
             try
             {
-                var zip = Path.Combine(temp, "mod.zip"); var src = new Source(Set.Repo); long done = 0;
+                var zip = Path.Combine(temp, "mod.zip"); var src = new Source(h.From); long done = 0;
                 using (var f = File.Create(zip))
                     foreach (var p in h.parts) await src.Fetch(p, f, n => { done += n; say($"Завантажую: {h.name}, {done / 1048576} з {Math.Max(1, h.size / 1048576)} МБ", h.size > 0 ? Math.Min(1, (double)done / h.size) : 0); });
                 if (!string.Equals(await Task.Run(() => Files.Hash(zip)), h.sha256, StringComparison.OrdinalIgnoreCase)) throw new Oops($"Файл персонажа «{h.name}» завантажився з помилкою. Нічого не змінено, спробуй ще раз.");
@@ -284,7 +338,8 @@ namespace Sts2Launcher
                 }
                 try { Directory.CreateDirectory(Mods); Directory.Move(fresh, Path.Combine(Mods, h.id)); }
                 catch { if (keep != null) Directory.Move(keep, old.Dir); throw; }
-                Files.Log($"installed {h.id} {h.version}" + (old != null ? " over " + old.Version : ""));
+                Set.From[h.id] = h.From; Save();
+                Files.Log($"installed {h.id} {h.version} from {h.From}" + (old != null ? " over " + old.Version : ""));
             }
             finally { try { Directory.Delete(temp, true); } catch (Exception e) { Files.Log("temp: " + e.Message); } }
         }
@@ -304,6 +359,7 @@ namespace Sts2Launcher
         public void Remove(Hero h)
         {
             Ready(); foreach (var m in Installed().Where(m => m.Id == h.id)) { Directory.Delete(m.Dir, true); Files.Log("removed " + m.Id); }
+            Set.From.Remove(h.id);
         }
 
         // ---------- start ----------
@@ -322,7 +378,7 @@ namespace Sts2Launcher
                         var text = File.ReadAllText(f);
                         foreach (var m in off)
                         {
-                            var h = Cat.characters.FirstOrDefault(x => x.id == m.Id); var key = "CHARACTER." + (string.IsNullOrEmpty(h?.character_id) ? m.Id.ToUpperInvariant() : h.character_id);
+                            var h = Heroes.FirstOrDefault(x => x.id == m.Id); var key = "CHARACTER." + (string.IsNullOrEmpty(h?.character_id) ? m.Id.ToUpperInvariant() : h.character_id);
                             if (text.Contains("\"" + key + "\"") && !hit.Contains(m.Name)) hit.Add(m.Name);
                         }
                     }
@@ -333,13 +389,16 @@ namespace Sts2Launcher
         public async Task Apply(Action<string, double> say)
         {
             Ready(); Save();
-            foreach (var h in Cat.characters)
+            foreach (var h in Heroes)
             {
                 var m = Installed().FirstOrDefault(x => x.Id == h.id);
-                if (!Wanted(h.id, m != null && m.On)) continue;
+                var old = Former(h); bool want = Ticked(h, m); if (old != null) Set.Mods[h.id] = want;
+                if (!want) { if (old != null) Turn(old, false); continue; }
                 if (m == null || (Set.Update && HasUpdate(h, m)))
                     try { await Install(h, say); }
-                    catch (Exception e) when (m != null) { Files.Log("update " + h.id + ": " + e); } // the installed version still works
+                    catch (Exception e) when (m != null || old != null) { Files.Log("update " + h.id + ": " + e); } // the installed version still works
+                if (old == null) continue;
+                if (Installed().Any(x => x.Id == h.id)) Retire(h, old); else Set.Mods[old.Id] = true;
             }
             say("Готую моди", 1);
             foreach (var m in Installed().Where(m => m.Id != OptionsMod)) Turn(m, Wanted(m.Id, m.On));

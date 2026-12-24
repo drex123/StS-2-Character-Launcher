@@ -12,9 +12,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="350"/></Grid.ColumnDefinitions>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,18,0" Focusable="False">
         <StackPanel>
-          <TextBlock Style="{StaticResource H}" Text="Персонажі"/>
-          <Border x:Name="NoticeBox" Background="#3A2A1C" CornerRadius="6" Padding="12,9" Margin="0,0,0,10" Visibility="Collapsed"><TextBlock x:Name="Notice"/></Border>
-          <WrapPanel x:Name="Heroes"/>
+          <StackPanel x:Name="Authors"/>
           <StackPanel x:Name="OthersBox" Margin="0,12,0,0"><TextBlock Style="{StaticResource H}" Text="Інші моди на цьому комп'ютері"/><StackPanel x:Name="Others"/></StackPanel>
         </StackPanel>
       </ScrollViewer>
@@ -37,8 +35,9 @@
         <TextBlock Text="Графіка (зміни, якщо гра не запускається або миготить)"/>
         <StackPanel x:Name="Drivers" Orientation="Horizontal" Margin="0,6,0,14"/>
         <TextBlock Style="{StaticResource H}" Text="Персонажі"/>
-        <TextBlock Text="Репозиторій GitHub у вигляді «власник/назва»"/>
-        <TextBox x:Name="RepoBox" Margin="0,4,0,10"/>
+        <TextBlock Text="Репозиторії авторів на GitHub, по одному в рядку: «власник/назва»"/>
+        <TextBox x:Name="RepoBox" Margin="0,4,0,4" AcceptsReturn="True" MinLines="3" MaxLines="8" VerticalScrollBarVisibility="Auto"/>
+        <TextBlock Style="{StaticResource Small}" Margin="0,0,0,10" Text="Мод – це програма, яка працює разом із грою. Додавай лише авторів, яким довіряєш."/>
         <CheckBox x:Name="UpdateBox" Content="Оновлювати вибраних персонажів перед запуском" Margin="0,0,0,8"/>
         <CheckBox x:Name="CloseBox" Content="Закривати лаунчер після запуску гри" Margin="0,0,0,10"/>
         <WrapPanel Margin="0,0,0,14"><Button Content="Додати персонажа в репозиторій…" Click="ShowPublish" Margin="0,0,8,8"/><Button Content="Тека модів" Click="OpenMods" Margin="0,0,8,8"/><Button Content="Журнали гри" Click="OpenLogs" Margin="0,0,8,8"/></WrapPanel>

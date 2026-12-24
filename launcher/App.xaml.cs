@@ -16,7 +16,7 @@ namespace Sts2Launcher
             if (e.Args.Length >= 4 && e.Args[0] == "--pack")
             {
                 int code = 0; var a = e.Args.Where(x => x != "--push").ToArray();
-                try { var h = Publish.Add(a[1], a[2], a.ElementAtOrDefault(5) ?? "", a.ElementAtOrDefault(4) ?? "", a[3]); if (e.Args.Contains("--push")) Publish.Push(a[3], h.name + " " + h.version, ""); Files.Log("packed " + e.Args[1]); }
+                try { var h = Publish.Add(a[1], a[2], a.ElementAtOrDefault(5) ?? "", a.ElementAtOrDefault(4) ?? "", a[3]); if (e.Args.Contains("--push")) Publish.Push(a[3], h.name + " " + h.version); Files.Log("packed " + e.Args[1]); }
                 catch (Exception x) { Files.Log("pack: " + x); code = 1; }
                 Shutdown(code); return;
             }

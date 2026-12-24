@@ -8,7 +8,7 @@ using System.Text;
 
 namespace Sts2Launcher
 {
-    public static class Defaults { public const string Repo = "drex123/StS-2-Character-Launcher"; }
+    public static class Defaults { public static readonly string[] Repos = { "drex123/StS-2-Character-Launcher", "bioharlok-maker/StS2-char" }; }
 
     /// <summary>Adds a character (or its new version) to a local copy of the repository.</summary>
     public static class Publish
@@ -42,7 +42,7 @@ namespace Sts2Launcher
                 {
                     id = id, version = version, author = get("author"), min_game_version = get("min_game_version"), character_id = string.IsNullOrEmpty(old?.character_id) ? id.ToUpperInvariant() : old.character_id,
                     name = name != "" ? name : get("name") != "" ? get("name") : id, description = description != "" ? description : old != null ? old.description : get("description"),
-                    sha256 = Files.Hash(temp), size = new FileInfo(temp).Length, image = old?.image ?? ""
+                    sha256 = Files.Hash(temp), size = new FileInfo(temp).Length, image = old?.image ?? "", replaces = old?.replaces ?? new List<string>()
                 };
                 foreach (var f in Directory.GetFiles(dir, id + "-*.zip.*")) File.Delete(f); // parts of the previous version, git keeps them in its history
                 using (var from = File.OpenRead(temp))
@@ -63,6 +63,20 @@ namespace Sts2Launcher
                 File.WriteAllText(info, Json.Write(h)); Rebuild(repo); return h;
             }
             finally { File.Delete(temp); }
+        }
+        /// <summary>The working copy of a repository: the folder the person already uses for it, else one kept by the launcher.</summary>
+        public static string Copy(string repo, string known)
+        {
+            var link = new Source(repo).Link; if (link == "") { if (Directory.Exists(repo)) return repo; throw new Oops("Викладати можна лише в репозиторій GitHub."); }
+            Func<string, bool> fits = d => Directory.Exists(Path.Combine(d, ".git")) && string.Equals(TryGit(d, "remote get-url origin").Trim().Replace(".git", ""), link, StringComparison.OrdinalIgnoreCase);
+            var dir = known;
+            if (string.IsNullOrEmpty(dir) || !fits(dir))
+            {
+                dir = Path.Combine(Files.Data, "repos", link.Substring("https://github.com/".Length).Replace('/', '_'));
+                if (!fits(dir)) { Directory.CreateDirectory(Path.GetDirectoryName(dir)); Git(Files.Data, $"clone --depth 1 {link}.git \"{dir}\""); return dir; }
+            }
+            if (Git(dir, "ls-remote --heads origin").Trim() != "") Git(dir, "pull --ff-only origin HEAD");
+            return dir;
         }
         static int Fill(Stream s, byte[] b) { int t = 0, n; while (t < b.Length && (n = s.Read(b, t, b.Length - t)) > 0) t += n; return t; }
 
@@ -86,13 +100,13 @@ namespace Sts2Launcher
             return c;
         }
 
-        public static void Push(string repo, string message, string remote)
+        public static void Push(string repo, string message)
         {
             if (!Directory.Exists(Path.Combine(repo, ".git"))) throw new Oops("Ця тека не є копією репозиторію Git. Файли підготовлено, але не надіслано.");
-            Git(repo, "add -A -- characters catalog.json README.md");
+            Git(repo, "add -A -- characters catalog.json" + (File.Exists(Path.Combine(repo, "README.md")) ? " README.md" : ""));
             if (Git(repo, "diff --cached --name-only").Trim() != "")
             {
-                var owner = (remote ?? "").Split('/')[0]; var who = "";
+                var owner = System.Text.RegularExpressions.Regex.Match(TryGit(repo, "remote get-url origin"), @"github\.com[/:]([\w-]+)/").Groups[1].Value; var who = "";
                 if (TryGit(repo, "config user.email").Trim() == "") { if (!Files.GoodId(owner)) owner = "sts2-launcher"; who = $"-c user.name={owner} -c user.email={owner}@users.noreply.github.com "; }
                 Git(repo, who + "commit -m \"" + message.Replace("\"", "'") + "\"");
             }

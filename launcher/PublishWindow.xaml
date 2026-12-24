@@ -10,9 +10,9 @@
     <TextBox x:Name="AboutBox" Margin="0,4,0,10" TextWrapping="Wrap" MinLines="2"/>
     <TextBlock Text="Картинка для списку, PNG або JPG"/>
     <DockPanel Margin="0,4,0,10"><Button DockPanel.Dock="Right" Content="Вибрати…" Click="PickImage" Margin="8,0,0,0"/><TextBox x:Name="ImageBox"/></DockPanel>
-    <TextBlock Text="Копія репозиторію на цьому комп'ютері"/>
-    <DockPanel Margin="0,4,0,14"><Button DockPanel.Dock="Right" Content="Вибрати…" Click="PickRepo" Margin="8,0,0,0"/><TextBox x:Name="RepoBox"/></DockPanel>
+    <TextBlock Text="Куди викласти (потрібен доступ до цього репозиторію)"/>
+    <StackPanel x:Name="Targets" Margin="0,6,0,14"/>
     <TextBlock x:Name="State" Margin="0,0,0,12"/>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="OnlyPack" Content="Лише підготувати файли" Click="Pack" Margin="0,0,8,0"/><Button x:Name="PackPush" Content="Підготувати й викласти на GitHub" Click="PackAndPush" Background="{StaticResource Red}"/></StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="PackPush" Content="Викласти на GitHub" Click="PackAndPush" Background="{StaticResource Red}"/></StackPanel>
   </StackPanel>
 </Window>
