@@ -4,7 +4,7 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <DockPanel Margin="0,0,0,12">
       <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="Налаштування" Click="ShowSettings"/>
-      <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Оновити список" Click="Reload" Margin="0,0,8,0"/>
+      <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Перевірити оновлення" Click="Reload" Margin="0,0,8,0"/>
       <StackPanel><TextBlock Text="Slay the Spire 2" FontSize="26" FontWeight="Bold"/><TextBlock x:Name="GameLine" Style="{StaticResource Small}"/></StackPanel>
     </DockPanel>
 
@@ -12,6 +12,8 @@
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="350"/></Grid.ColumnDefinitions>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,18,0" Focusable="False">
         <StackPanel>
+          <CheckBox x:Name="UpdateBox" Content="Автооновлення персонажів" ToolTip="Нові версії вибраних персонажів установлюються самі, коли гру закрито" Margin="0,0,0,2"/>
+          <TextBlock x:Name="CheckedLine" Style="{StaticResource Small}" Margin="0,0,0,14"/>
           <StackPanel x:Name="Authors"/>
           <StackPanel x:Name="OthersBox" Margin="0,12,0,0"><TextBlock Style="{StaticResource H}" Text="Інші моди на цьому комп'ютері"/><StackPanel x:Name="Others"/></StackPanel>
         </StackPanel>
@@ -38,7 +40,6 @@
         <TextBlock Text="Репозиторії авторів на GitHub, по одному в рядку: «власник/назва»"/>
         <TextBox x:Name="RepoBox" Margin="0,4,0,4" AcceptsReturn="True" MinLines="3" MaxLines="8" VerticalScrollBarVisibility="Auto"/>
         <TextBlock Style="{StaticResource Small}" Margin="0,0,0,10" Text="Мод – це програма, яка працює разом із грою. Додавай лише авторів, яким довіряєш."/>
-        <CheckBox x:Name="UpdateBox" Content="Оновлювати вибраних персонажів перед запуском" Margin="0,0,0,8"/>
         <CheckBox x:Name="CloseBox" Content="Закривати лаунчер після запуску гри" Margin="0,0,0,10"/>
         <WrapPanel Margin="0,0,0,14"><Button Content="Додати персонажа в репозиторій…" Click="ShowPublish" Margin="0,0,8,8"/><Button Content="Тека модів" Click="OpenMods" Margin="0,0,8,8"/><Button Content="Журнали гри" Click="OpenLogs" Margin="0,0,8,8"/></WrapPanel>
         <TextBlock Style="{StaticResource H}" Text="Збереження"/>

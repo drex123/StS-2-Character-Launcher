@@ -366,6 +366,23 @@ namespace Sts2Launcher
         public bool Wanted(string id, bool now) { bool on; return Set.Mods.TryGetValue(id, out on) ? on : now; }
         public bool HasUpdate(Hero h, InstalledMod m) => m != null && Files.Compare(h.version, m.Version) > 0;
 
+        /// <summary>The character does not ask for a newer game than the installed one.</summary>
+        public bool Fits(Hero h) { var game = GameVersion(); return game == "" || string.IsNullOrEmpty(h.min_game_version) || Files.Compare(game, h.min_game_version) >= 0; }
+        /// <summary>Installed, ticked characters with a newer version that suits this game.</summary>
+        public List<Hero> Pending()
+        {
+            var here = Installed(); return Heroes.Where(h => { var m = here.FirstOrDefault(x => x.Id == h.id); return HasUpdate(h, m) && Ticked(h, m) && Fits(h); }).ToList();
+        }
+        /// <summary>Installs what is pending. One failure does not stop the others: the installed version stays in place.</summary>
+        public async Task<string> UpdateAll(Action<string, double> say)
+        {
+            var done = new List<string>(); var failed = new List<string>();
+            foreach (var h in Pending())
+                try { await Install(h, say); done.Add(h.name + " " + h.version); }
+                catch (Exception e) { Files.Log("auto-update " + h.id + ": " + e); failed.Add(h.name); }
+            return string.Join(" ", new[] { done.Count > 0 ? "Оновлено: " + string.Join(", ", done) + "." : "", failed.Count > 0 ? "Не вдалося оновити: " + string.Join(", ", failed) + ". Стара версія працює далі." : "" }.Where(x => x != ""));
+        }
+
         /// <summary>Characters about to be switched off that still have a run in progress.</summary>
         public List<string> RunsAtRisk()
         {
@@ -394,7 +411,7 @@ namespace Sts2Launcher
                 var m = Installed().FirstOrDefault(x => x.Id == h.id);
                 var old = Former(h); bool want = Ticked(h, m); if (old != null) Set.Mods[h.id] = want;
                 if (!want) { if (old != null) Turn(old, false); continue; }
-                if (m == null || (Set.Update && HasUpdate(h, m)))
+                if (m == null || (Set.Update && HasUpdate(h, m) && Fits(h)))
                     try { await Install(h, say); }
                     catch (Exception e) when (m != null || old != null) { Files.Log("update " + h.id + ": " + e); } // the installed version still works
                 if (old == null) continue;

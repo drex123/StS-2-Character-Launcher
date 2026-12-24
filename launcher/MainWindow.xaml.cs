@@ -23,7 +23,9 @@ namespace Sts2Launcher
             new[] { "skiplogo", "Пропускати заставку", "Гра відкриває меню швидше" },
         };
         static readonly string[][] DriverList = { new[] { "", "Як у грі" }, new[] { "vulkan", "Vulkan" }, new[] { "d3d12", "DirectX 12" }, new[] { "opengl3", "OpenGL" } };
-        readonly Launcher L = new Launcher(); readonly string[] _args; bool _busy;
+        readonly Launcher L = new Launcher(); readonly string[] _args; bool _busy; string _note = ""; DateTime _checked;
+        readonly System.Windows.Threading.DispatcherTimer _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        static readonly TimeSpan Every = TimeSpan.FromMinutes(30);
 
         public MainWindow(string[] args)
         {
@@ -40,22 +42,53 @@ namespace Sts2Launcher
                 var r = new RadioButton { Content = d[1], GroupName = "driver", IsChecked = L.Set.Driver == d[0], Foreground = (Brush)FindResource("Text"), Margin = new Thickness(0, 0, 18, 0) };
                 r.Checked += (s, e) => { L.Set.Driver = d[0]; L.Save(); }; Drivers.Children.Add(r);
             }
-            Loaded += async (s, e) => { await Refresh(); if (_args.Length > 0) await Script(); };
+            UpdateBox.IsChecked = L.Set.Update;
+            RoutedEventHandler auto = async (s, e) => { L.Set.Update = UpdateBox.IsChecked == true; L.Save(); if (L.Set.Update && L.Pending().Count > 0) await Refresh(true); }; UpdateBox.Checked += auto; UpdateBox.Unchecked += auto;
+            _timer.Tick += async (s, e) => { if (Idle && (DateTime.Now - _checked > Every || L.Set.Update && !Launcher.Running() && _waiting && L.Pending().Count > 0)) await Refresh(true); };
+            Loaded += async (s, e) => { await Refresh(true); _timer.Start(); if (_args.Length > 0) await Script(); };
             Activated += (s, e) => { if (!_busy) Draw(); };
         }
         static TextBlock Line(string t, double size) => new TextBlock { Text = t, FontSize = size };
         TextBlock Small(string t) => new TextBlock { Text = t, Style = (Style)FindResource("Small") };
         static StackPanel Stack(params UIElement[] all) { var p = new StackPanel(); foreach (var a in all) p.Children.Add(a); return p; }
 
-        async Task Refresh() => await Work(async () => { Say("Завантажую списки персонажів…", -1); await L.Load(); }, "");
-        async Task Work(Func<Task> what, string done)
+        bool _waiting; // an update was found while the game was running
+        bool Idle => !_busy && SettingsPage.Visibility != Visibility.Visible && OwnedWindows.Count == 0;
+        /// <summary>Reads the authors' lists again and, if the tick is on, installs the updates. A quiet one shows no message box.</summary>
+        async Task Refresh(bool quiet = false) => await Work(async () =>
+        {
+            Say("Перевіряю оновлення персонажів…", -1); await L.Load(); _checked = DateTime.Now; _note = ""; _waiting = false;
+            var news = L.Pending(); var here = L.Installed();
+            var rest = L.Heroes.Where(h => !news.Contains(h) && L.HasUpdate(h, here.FirstOrDefault(m => m.Id == h.id))).ToList(); // unticked, or made for a newer game
+            string later = rest.Count == 0 ? "" : "Не оновлюються самі: " + string.Join(", ", rest.Select(h => h.name + (L.Fits(h) ? " (без галочки)" : " (потрібна новіша гра)"))) + ".";
+            if (news.Count == 0)
+            {
+                if (later != "") _note = later;
+                else if (L.Shelves.Any(x => x.Problem != "" && x.Heroes.Count > 0)) _note = "Не вдалося перевірити всі оновлення";
+                else if (here.Any(m => L.Heroes.Any(h => h.id == m.Id))) _note = "Усі встановлені персонажі мають найновішу версію";
+            }
+            else if (!L.Set.Update) _note = "Є оновлення: " + string.Join(", ", news.Select(h => h.name + " " + h.version));
+            else if (Launcher.Running()) { _waiting = true; _note = "Є оновлення: " + string.Join(", ", news.Select(h => h.name)) + ". Встановлю, коли гру буде закрито."; }
+            else _note = await L.UpdateAll(Say);
+        }, null, quiet);
+        /// <summary>The button under a character: look for a newer version of this one and install it, whatever the tick says.</summary>
+        async Task CheckOne(Hero h) => await Work(async () =>
+        {
+            Say("Перевіряю: " + h.name + "…", -1); await L.Load(); _checked = DateTime.Now;
+            var shelf = L.Shelves.FirstOrDefault(x => x.Repo == h.From); var now = shelf?.Heroes.FirstOrDefault(x => x.id == h.id);
+            if (shelf == null || shelf.Problem != "" || now == null) throw new Oops(shelf != null && shelf.Problem != "" ? shelf.Problem : $"Персонажа «{h.name}» більше немає в репозиторії автора.");
+            var m = L.Installed().FirstOrDefault(x => x.Id == h.id);
+            if (!L.HasUpdate(now, m)) { _note = $"{now.name}: найновіша версія {m?.Version}"; return; }
+            await L.Install(now, Say); _note = $"Оновлено: {now.name} {now.version}";
+        }, null);
+        async Task Work(Func<Task> what, string done, bool quiet = false)
         {
             if (_busy) return; _busy = true; Lock(false);
-            try { await what(); Say(done, 0); }
+            try { await what(); Say(done ?? _note, 0); }
             catch (Exception e)
             {
                 Files.Log("ERROR " + e); Say(e is Oops ? e.Message : "Не вдалося: " + e.Message, 0);
-                if (_args.Length == 0) MessageBox.Show(this, e is Oops ? e.Message : "Не вдалося виконати дію: " + e.Message + "\n\nПодробиці в LauncherData\\launcher.log.", "Лаунчер");
+                if (_args.Length == 0 && !quiet) MessageBox.Show(this, e is Oops ? e.Message : "Не вдалося виконати дію: " + e.Message + "\n\nПодробиці в LauncherData\\launcher.log.", "Лаунчер");
             }
             finally { _busy = false; Lock(true); Draw(); }
         }
@@ -69,6 +102,7 @@ namespace Sts2Launcher
         {
             var here = L.Installed(); var ver = L.GameVersion();
             GameLine.Text = Launcher.IsGame(L.Set.Game) ? $"Версія {ver} · {L.Set.Game}" : "Гру не знайдено. Вкажи її теку в налаштуваннях.";
+            CheckedLine.Text = _checked == default(DateTime) ? "" : $"Перевірено о {_checked:HH:mm}. Лаунчер перевіряє оновлення під час запуску й щопівгодини.";
             Authors.Children.Clear(); Others.Children.Clear();
             foreach (var shelf in L.Shelves)
             {
@@ -111,10 +145,12 @@ namespace Sts2Launcher
             var state = m == null ? $"Не встановлено · {Math.Max(1, h.size / 1048576)} МБ" : update ? $"Встановлено {m.Version}, є {h.version}" : $"Встановлено {m.Version}";
             var tick = new CheckBox { IsChecked = on, Content = Stack(new TextBlock { Text = h.name, FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, -3, 0, 0) }) }; AutomationProperties.SetName(tick, h.name);
             var body = Stack(tick, new TextBlock { Text = h.description, Margin = new Thickness(0, 8, 0, 8) }, Small(state)); body.Margin = new Thickness(14, 12, 14, 14);
+            if (update) { var line = (TextBlock)body.Children[2]; line.Foreground = (Brush)FindResource("Gold"); }
             if (game != "" && !string.IsNullOrEmpty(h.min_game_version) && Files.Compare(game, h.min_game_version) < 0) body.Children.Add(new TextBlock { Text = $"Потрібна гра {h.min_game_version} або новіша", Foreground = (Brush)FindResource("Gold"), FontSize = 12.5 });
             if (rival != null) { body.Children.Add(new TextBlock { Text = $"Мод із таким самим ідентифікатором ({h.id}) вже є в автора {rival.Author}. Разом вони не працюють.", Foreground = (Brush)FindResource("Gold"), FontSize = 12.5 }); tick.IsEnabled = false; }
             var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-            if (rival == null && (m == null || update)) row.Children.Add(Small2(m == null ? "Завантажити" : "Оновити", async () => await Work(async () => { await L.Install(h, Say); L.Set.Mods[h.id] = true; L.Save(); }, "Готово: " + h.name)));
+            if (rival == null && m == null) row.Children.Add(Small2("Завантажити", async () => await Work(async () => { await L.Install(h, Say); L.Set.Mods[h.id] = true; L.Save(); }, "Готово: " + h.name)));
+            if (rival == null && m != null) { var up = Small2(update ? "Оновити до " + h.version : "Перевірити оновлення", async () => await CheckOne(h)); if (update) up.Background = (Brush)FindResource("Red"); row.Children.Add(up); }
             if (m != null) row.Children.Add(Small2("Видалити файли", async () =>
             {
                 if (MessageBox.Show(this, $"Видалити файли персонажа «{h.name}» з гри?\n\nВерсію {m.Version} буде стерто. З репозиторію можна завантажити {h.version}. Збереження лишаться.", "Лаунчер", MessageBoxButton.OKCancel) == MessageBoxResult.OK)
@@ -144,7 +180,7 @@ namespace Sts2Launcher
         async void ShowSettings(object s, RoutedEventArgs e)
         {
             bool open = SettingsPage.Visibility != Visibility.Visible;
-            if (open) { GameBox.Text = L.Set.Game; RepoBox.Text = string.Join("\r\n", L.Set.Repos); UpdateBox.IsChecked = L.Set.Update; CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
+            if (open) { GameBox.Text = L.Set.Game; RepoBox.Text = string.Join("\r\n", L.Set.Repos); CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
             bool other = false; if (!open) other = TakeSettings();
             SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed; MainPage.Visibility = open ? Visibility.Collapsed : Visibility.Visible; SettingsButton.Content = open ? "Готово" : "Налаштування";
             if (other) await Refresh(); else Draw();
@@ -152,7 +188,7 @@ namespace Sts2Launcher
         bool TakeSettings()
         {
             if (SettingsPage.Visibility != Visibility.Visible) return false;
-            var repos = RepoBox.Text.Split('\r', '\n').Select(r => r.Trim().TrimEnd('/')).Where(r => r != "").Distinct().ToList(); bool other = !repos.SequenceEqual(L.Set.Repos); L.Set.Repos = repos; L.Set.Game = GameBox.Text.Trim(); L.Set.Update = UpdateBox.IsChecked == true; L.Set.CloseAfter = CloseBox.IsChecked == true; L.Set.Backup = BackupBox.IsChecked == true; L.Save(); return other;
+            var repos = RepoBox.Text.Split('\r', '\n').Select(r => r.Trim().TrimEnd('/')).Where(r => r != "").Distinct().ToList(); bool other = !repos.SequenceEqual(L.Set.Repos); L.Set.Repos = repos; L.Set.Game = GameBox.Text.Trim(); L.Set.CloseAfter = CloseBox.IsChecked == true; L.Set.Backup = BackupBox.IsChecked == true; L.Save(); return other;
         }
         void PickGame(object s, RoutedEventArgs e)
         {
