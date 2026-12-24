@@ -8,6 +8,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Animation;
 
 namespace Sts2Launcher
 {
@@ -29,13 +30,25 @@ namespace Sts2Launcher
 
         public MainWindow(string[] args, bool updated)
         {
-            _args = args; _updated = updated; InitializeComponent(); L.MoveOldUnlock();
+            _args = args; _updated = updated; InitializeComponent();
+            StateChanged += (sender, args) =>
+            {
+                bool maximized = WindowState == WindowState.Maximized;
+                MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
+                MaximizeButton.ToolTip = maximized ? "Відновити" : "Розгорнути";
+                AutomationProperties.SetName(MaximizeButton, (string)MaximizeButton.ToolTip);
+            };
+            L.MoveOldUnlock();
             foreach (var o in Options)
             {
-                var c = new CheckBox { Margin = new Thickness(0, 5, 0, 7), IsChecked = L.Set.Options.Contains(o[0]), Tag = o[0], Content = Stack(Line(o[1], 14.5), Small(o[2])) };
+                var c = new CheckBox { Margin = new Thickness(0, 6, 0, 10), IsChecked = L.Set.Options.Contains(o[0]), Tag = o[0], Content = Stack(Line(o[1], 14.5), Small(o[2])) };
                 AutomationProperties.SetName(c, o[1]);
                 c.Click += (s, e) => { L.Set.Options.Remove(o[0]); if (c.IsChecked == true) L.Set.Options.Add(o[0]); L.Save(); Summary(); };
-                OptionList.Children.Add(c);
+                OptionList.Children.Add(new Border
+                {
+                    Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(8),
+                    Margin = new Thickness(0, 0, 0, 9), Padding = new Thickness(18, 9, 18, 9), Child = c
+                });
             }
             foreach (var d in DriverList)
             {
@@ -48,6 +61,51 @@ namespace Sts2Launcher
             Loaded += async (s, e) => { if (_args.Length == 0 && await SelfAtStart()) return; await Refresh(true); if (_updated) Say("Лаунчер оновлено до версії " + SelfUpdate.Current + ". " + _note, 0); _timer.Start(); if (_args.Length > 0) await Script(); };
             Activated += (s, e) => { if (!_busy) Draw(); };
         }
+        void CloseWindow(object sender, RoutedEventArgs e) => Close();
+        void MinimizeWindow(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+        void MaximizeWindow(object sender, RoutedEventArgs e)
+        {
+            if (WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(this);
+            else SystemCommands.MaximizeWindow(this);
+        }
+
+        void SearchKey(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Escape) Search.Clear();
+        }
+
+        static bool Matches(string value, string query) =>
+            value.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0;
+
+        void Filter(object sender, TextChangedEventArgs e)
+        {
+            ApplySearch();
+            CatalogScroll?.ScrollToTop();
+        }
+
+        void ApplySearch()
+        {
+            if (Authors == null || EmptySearch == null) return;
+            string query = Search.Text.Trim();
+            bool found = false;
+            foreach (StackPanel group in Authors.Children.OfType<StackPanel>())
+            {
+                var cards = group.Children.OfType<WrapPanel>().Single();
+                bool authorMatch = Matches((string)group.Tag, query);
+                bool any = false;
+                foreach (Border card in cards.Children)
+                {
+                    bool visible = authorMatch || Matches((string)card.Tag, query);
+                    card.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                    any |= visible;
+                }
+                group.Visibility = any || query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                found |= any;
+            }
+            EmptySearch.Visibility = !found && query.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        }
+
         static TextBlock Line(string t, double size) => new TextBlock { Text = t, FontSize = size };
         TextBlock Small(string t) => new TextBlock { Text = t, Style = (Style)FindResource("Small") };
         static StackPanel Stack(params UIElement[] all) { var p = new StackPanel(); foreach (var a in all) p.Children.Add(a); return p; }
@@ -113,28 +171,40 @@ namespace Sts2Launcher
             }
             finally { _busy = false; Lock(true); Draw(); }
         }
-        void Lock(bool on) { PlayButton.IsEnabled = CleanButton.IsEnabled = SelfButton.IsEnabled = ReloadButton.IsEnabled = MainPage.IsEnabled = SettingsPage.IsEnabled = on; }
+        void Lock(bool on) { PlayButton.IsEnabled = CleanButton.IsEnabled = Navigation.IsEnabled = OptionsPage.IsEnabled = ReloadButton.IsEnabled = MainPage.IsEnabled = SettingsPage.IsEnabled = on; }
         void Say(string text, double part)
         {
-            Dispatcher.Invoke(() => { Status.Text = text; Bar.Visibility = part == 0 ? Visibility.Hidden : Visibility.Visible; Bar.IsIndeterminate = part < 0; Bar.Value = Math.Max(0, part); });
+            Dispatcher.Invoke(() => { Status.Text = text; Bar.Visibility = part == 0 ? Visibility.Collapsed : Visibility.Visible; Bar.IsIndeterminate = part < 0; Bar.Value = Math.Max(0, part); });
         }
 
         void Draw()
         {
             var here = L.Installed(); var ver = L.GameVersion();
-            GameLine.Text = Launcher.IsGame(L.Set.Game) ? $"Версія {ver} · {L.Set.Game}" : "Гру не знайдено. Вкажи її теку в налаштуваннях.";
-            CheckedLine.Text = _checked == default(DateTime) ? "" : $"Перевірено о {_checked:HH:mm}. Лаунчер перевіряє оновлення під час запуску й щопівгодини.";
+            GameLine.ToolTip = L.Set.Game;
+            GameLine.Text = Launcher.IsGame(L.Set.Game) ? $"Версія гри {ver}" : "Гру не знайдено. Вкажи її теку в налаштуваннях.";
+            CheckedLine.Text = _checked == default(DateTime) ? "" : $"Перевірено о {_checked:HH:mm}";
             Authors.Children.Clear(); Others.Children.Clear();
+
             foreach (var shelf in L.Shelves)
             {
+                var group = new StackPanel { Tag = shelf.Author };
+                Authors.Children.Add(group);
                 var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8), LastChildFill = false };
-                head.Children.Add(new TextBlock { Text = "Автор: " + shelf.Author, Style = (Style)FindResource("H"), Margin = new Thickness(0) });
-                if (shelf.Link != "") { var go = Small2("Сторінка на GitHub", () => Process.Start(shelf.Link)); go.Margin = new Thickness(12, 0, 0, 0); head.Children.Add(go); }
-                Authors.Children.Add(head);
-                if (shelf.Problem != "") Authors.Children.Add(new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 14), Child = Small(shelf.Problem) });
-                var cards = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) }; Authors.Children.Add(cards);
+                head.Children.Add(new TextBlock { Text = shelf.Author, Style = (Style)FindResource("H"), Margin = new Thickness(0) });
+                if (shelf.Link != "") { var go = Small2("GitHub ↗", () => Process.Start(shelf.Link)); go.Margin = new Thickness(12, 0, 0, 0); head.Children.Add(go); }
+                group.Children.Add(head);
+                if (shelf.Problem != "") group.Children.Add(new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 14), Child = Small(shelf.Problem) });
+                var cards = new WrapPanel { Margin = new Thickness(0, 4, 0, 6) };
+                cards.SizeChanged += (sender, args) =>
+                {
+                    if (!args.WidthChanged || args.NewSize.Width <= 0) return;
+                    int columns = Math.Max(1, (int)(args.NewSize.Width / 238));
+                    cards.ItemWidth = Math.Floor(args.NewSize.Width / columns);
+                };
+                group.Children.Add(cards);
                 foreach (var h in shelf.Heroes) cards.Children.Add(Card(h, here.FirstOrDefault(m => m.Id == h.id), ver));
             }
+            ApplySearch();
             if (L.Shelves.Count == 0 && !_busy) Authors.Children.Add(Small("Не вказано жодного репозиторію. Додай його в налаштуваннях."));
             foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && L.Heroes.All(h => h.id != m.Id && L.Former(h)?.Id != m.Id)))
             {
@@ -147,29 +217,133 @@ namespace Sts2Launcher
         void Summary()
         {
             var here = L.Installed(); int heroes = L.Heroes.Count(h => { var m = here.FirstOrDefault(x => x.Id == h.id); return L.Mine(h) && L.Ticked(h, m); });
-            PlayNote.Text = $"персонажів: {heroes}, галочок: {L.Set.Options.Count}";
+            PlayNote.Text = $"Персонажів: {heroes} · Параметрів: {L.Set.Options.Count}";
         }
+        void ShowDescription(Hero hero)
+        {
+            var close = new Button
+            {
+                Content = "Закрити", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 18, 0, 0)
+            };
+            var description = new ScrollViewer
+            {
+                MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = Line(hero.description, 15)
+            };
+            var dialog = new Window
+            {
+                Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false, SizeToContent = SizeToContent.Height, Width = 460,
+                Title = hero.name, Background = (Brush)FindResource("Panel"),
+                Content = new Border
+                {
+                    BorderThickness = new Thickness(1), BorderBrush = (Brush)FindResource("Gold"),
+                    Padding = new Thickness(22), Child = Stack(
+                        new TextBlock { Text = hero.name, Style = (Style)FindResource("H") },
+                        description, close)
+                }
+            };
+            dialog.ShowDialog();
+        }
+
+        static Brush PortraitGradient(BitmapSource source)
+        {
+            var pixels = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            var sample = new byte[4];
+            double red = 0, green = 0, blue = 0, weight = 0;
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+            {
+                int px = (2 * x + 1) * pixels.PixelWidth / 32;
+                int py = (2 * y + 1) * pixels.PixelHeight / 32;
+                pixels.CopyPixels(new Int32Rect(px, py, 1, 1), sample, 4, 0);
+                int max = Math.Max(sample[0], Math.Max(sample[1], sample[2]));
+                int min = Math.Min(sample[0], Math.Min(sample[1], sample[2]));
+                double w = sample[3] * (20 + max - min);
+                red += sample[2] * w;
+                green += sample[1] * w;
+                blue += sample[0] * w;
+                weight += w;
+            }
+            if (weight == 0) return Brushes.Transparent;
+            byte Channel(double value) => (byte)Math.Min(255, value / weight * 1.5 + 20);
+            var color = Color.FromRgb(Channel(red), Channel(green), Channel(blue));
+            var gradient = new RadialGradientBrush
+            {
+                Center = new Point(0.5, 0.28), GradientOrigin = new Point(0.5, 0.28),
+                RadiusX = 0.94, RadiusY = 0.86
+            };
+            gradient.GradientStops.Add(new GradientStop(color, 0));
+            gradient.GradientStops.Add(new GradientStop(Color.FromArgb(215, color.R, color.G, color.B), 0.42));
+            gradient.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1));
+            gradient.Freeze();
+            return gradient;
+        }
+
+        static void FadeGlow(Border glow, double opacity)
+        {
+            var animation = new DoubleAnimation(opacity, TimeSpan.FromMilliseconds(350))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            glow.BeginAnimation(OpacityProperty, animation);
+        }
+
         UIElement Card(Hero h, InstalledMod m, string game)
         {
             var rival = L.Rival(h); if (rival != null) m = null; // the same mod id is already taken by another author
             bool on = rival == null && L.Ticked(h, m), update = L.HasUpdate(h, m);
-            var pic = new Border { Height = 172, CornerRadius = new CornerRadius(8, 8, 0, 0), Background = (Brush)FindResource("Line") };
+            var pic = new Border
+            {
+                Height = 144, Margin = new Thickness(15, 16, 15, 0),
+                CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
+                BorderBrush = (Brush)FindResource("Line"), Background = (Brush)FindResource("Panel")
+            };
+            var glow = new Border { Opacity = 0, IsHitTestVisible = false, Margin = new Thickness(5) };
             try
             {
                 if (h.image != "" && File.Exists(L.ImageFile(h)))
                 {
-                    var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.DecodePixelWidth = 640; b.UriSource = new Uri(L.ImageFile(h)); b.EndInit();
-                    pic.Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Top };
+                    var b = new BitmapImage();
+                    b.BeginInit();
+                    b.CacheOption = BitmapCacheOption.OnLoad;
+                    b.DecodePixelWidth = 480;
+                    b.UriSource = new Uri(L.ImageFile(h));
+                    b.EndInit();
+                    pic.Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill };
+                    glow.Background = PortraitGradient(b);
+                    pic.MouseEnter += (sender, args) => FadeGlow(glow, 1);
+                    pic.MouseLeave += (sender, args) => FadeGlow(glow, 0);
+                }
+                else
+                {
+                    pic.Child = new TextBlock
+                    {
+                        Text = h.name.Substring(0, 1), FontFamily = new FontFamily("Georgia"),
+                        FontSize = 52, HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
                 }
             }
             catch (Exception e) { Files.Log("picture: " + e.Message); }
             var state = m == null ? $"Не встановлено · {Math.Max(1, h.size / 1048576)} МБ" : update ? $"Встановлено {m.Version}, є {h.version}" : $"Встановлено {m.Version}";
-            var tick = new CheckBox { IsChecked = on, Content = Stack(new TextBlock { Text = h.name, FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, -3, 0, 0) }) }; AutomationProperties.SetName(tick, h.name);
-            var body = Stack(tick, new TextBlock { Text = h.description, Margin = new Thickness(0, 8, 0, 8) }, Small(state)); body.Margin = new Thickness(14, 12, 14, 14);
-            if (update) { var line = (TextBlock)body.Children[2]; line.Foreground = (Brush)FindResource("Gold"); }
+            var tick = new CheckBox { IsChecked = on, Content = Stack(new TextBlock { Text = h.name, FontFamily = new FontFamily("Georgia"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, -3, 0, 0) }) }; AutomationProperties.SetName(tick, h.name);
+            var status = Small(state);
+            status.Margin = new Thickness(0, 6, 0, 0);
+            if (update) status.Foreground = (Brush)FindResource("Gold");
+            var body = Stack(tick, status);
+            body.Margin = new Thickness(16, 10, 16, 12);
             if (game != "" && !string.IsNullOrEmpty(h.min_game_version) && Files.Compare(game, h.min_game_version) < 0) body.Children.Add(new TextBlock { Text = $"Потрібна гра {h.min_game_version} або новіша", Foreground = (Brush)FindResource("Gold"), FontSize = 12.5 });
             if (rival != null) { body.Children.Add(new TextBlock { Text = $"Мод із таким самим ідентифікатором ({h.id}) вже є в автора {rival.Author}. Разом вони не працюють.", Foreground = (Brush)FindResource("Gold"), FontSize = 12.5 }); tick.IsEnabled = false; }
             var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+            if (!string.IsNullOrWhiteSpace(h.description))
+            {
+                var info = Small2("Опис", () => ShowDescription(h));
+                info.ToolTip = h.description;
+                row.Children.Add(info);
+            }
             if (rival == null && m == null) row.Children.Add(Small2("Завантажити", async () => await Work(async () => { await L.Install(h, Say); L.Set.Mods[h.id] = true; L.Save(); }, "Готово: " + h.name)));
             if (rival == null && m != null) { var up = Small2(update ? "Оновити до " + h.version : "Перевірити оновлення", async () => await CheckOne(h)); if (update) up.Background = (Brush)FindResource("Red"); row.Children.Add(up); }
             if (m != null) row.Children.Add(Small2("Видалити файли", async () =>
@@ -178,11 +352,34 @@ namespace Sts2Launcher
                     await Work(() => { L.Remove(h); L.Set.Mods[h.id] = false; L.Save(); return Task.CompletedTask; }, "Файли видалено: " + h.name);
             }));
             body.Children.Add(row);
-            var card = new Border { Width = 320, Margin = new Thickness(0, 0, 14, 14), CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("Panel"), BorderThickness = new Thickness(2), BorderBrush = (Brush)FindResource(on ? "Red" : "Line"), Child = Stack(pic, body) };
-            tick.Click += (s, e) => { L.Set.Mods[h.id] = tick.IsChecked == true; L.Save(); card.BorderBrush = (Brush)FindResource(tick.IsChecked == true ? "Red" : "Line"); Summary(); };
+            var content = new Grid { Background = (Brush)FindResource("Frame") };
+            content.Children.Add(glow);
+            content.Children.Add(Stack(pic, body));
+            var card = new Border
+            {
+                Tag = h.name, Margin = new Thickness(0, 0, 14, 14),
+                BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6),
+                BorderBrush = on ? (Brush)FindResource("Gold") : Brushes.Transparent, Child = content
+            };
+            pic.ToolTip = h.description;
+            pic.Cursor = tick.IsEnabled ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
+            pic.MouseLeftButtonUp += (sender, args) =>
+            {
+                if (!tick.IsEnabled) return;
+                tick.IsChecked = tick.IsChecked != true;
+                SaveSelection();
+            };
+            tick.Click += (sender, args) => SaveSelection();
+            void SaveSelection()
+            {
+                L.Set.Mods[h.id] = tick.IsChecked == true;
+                L.Save();
+                card.BorderBrush = tick.IsChecked == true ? (Brush)FindResource("Gold") : Brushes.Transparent;
+                Summary();
+            }
             return card;
         }
-        Button Small2(string text, Action act) { var b = new Button { Content = text, FontSize = 13, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) }; b.Click += (s, e) => act(); return b; }
+        Button Small2(string text, Action act) { var b = new Button { Content = text, FontSize = 13, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6) }; b.Click += (s, e) => act(); return b; }
 
         // ---------- buttons ----------
         async void PlayModded(object s, RoutedEventArgs e)
@@ -198,13 +395,31 @@ namespace Sts2Launcher
         }
         void After() { if (L.Set.CloseAfter && Status.Text.StartsWith("Запускаю")) Close(); }
         async void Reload(object s, RoutedEventArgs e) { TakeSettings(); await Refresh(); await LookSelf(); }
-        async void ShowSettings(object s, RoutedEventArgs e)
+        async void Navigate(object sender, RoutedEventArgs e)
         {
-            bool open = SettingsPage.Visibility != Visibility.Visible;
-            if (open) { SelfBox.IsChecked = L.Set.UpdateSelf; SelfLine.Text = "Версія лаунчера " + SelfUpdate.Current; GameBox.Text = L.Set.Game; RepoBox.Text = string.Join("\r\n", L.Set.Repos); CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
-            bool other = false; if (!open) other = TakeSettings();
-            SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed; MainPage.Visibility = open ? Visibility.Collapsed : Visibility.Visible; SettingsButton.Content = open ? "Готово" : "Налаштування";
-            if (other) await Refresh(); else Draw();
+            bool changingRepo = SettingsPage.Visibility == Visibility.Visible && TakeSettings();
+            var page = (Button)sender;
+            foreach (var button in new[] { HeroesButton, OptionsButton, SettingsButton })
+                button.Tag = button == page ? "active" : null;
+            MainPage.Visibility = page == HeroesButton ? Visibility.Visible : Visibility.Collapsed;
+            OptionsPage.Visibility = page == OptionsButton ? Visibility.Visible : Visibility.Collapsed;
+            SettingsPage.Visibility = page == SettingsButton ? Visibility.Visible : Visibility.Collapsed;
+            if (page == SettingsButton)
+            {
+                SelfBox.IsChecked = L.Set.UpdateSelf;
+                SelfLine.Text = "Версія лаунчера " + SelfUpdate.Current;
+                GameBox.Text = L.Set.Game;
+                RepoBox.Text = string.Join("\r\n", L.Set.Repos);
+                CloseBox.IsChecked = L.Set.CloseAfter;
+                BackupBox.IsChecked = L.Set.Backup;
+            }
+            if (changingRepo) await Refresh();
+            else if (page == HeroesButton) Draw();
+        }
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (IsLoaded) TakeSettings();
+            base.OnClosing(e);
         }
         bool TakeSettings()
         {
@@ -235,7 +450,7 @@ namespace Sts2Launcher
             if (_args.Contains("--apply")) await Work(Prepare, "applied");
             if ((i = Array.IndexOf(_args, "--shot")) >= 0)
             {
-                FrameworkElement w = this; if (_args.Contains("settings")) ShowSettings(null, null); PublishWindow p = null; if (_args.Contains("publish")) { p = new PublishWindow(L); p.Show(); w = p; }
+                FrameworkElement w = this; if (_args.Contains("settings")) Navigate(SettingsButton, null); PublishWindow p = null; if (_args.Contains("options")) Navigate(OptionsButton, null); if (_args.Contains("publish")) { p = new PublishWindow(L); p.Show(); w = p; }
                 await Task.Delay(500); var c = (FrameworkElement)((Window)w).Content; var r = new RenderTargetBitmap((int)w.ActualWidth, (int)w.ActualHeight, 96, 96, PixelFormats.Pbgra32); var v = new DrawingVisual();
                 using (var d = v.RenderOpen()) { d.DrawRectangle(Background, null, new Rect(0, 0, w.ActualWidth, w.ActualHeight)); d.DrawRectangle(new VisualBrush(c) { Stretch = Stretch.None }, null, new Rect(c.Margin.Left, c.Margin.Top, c.ActualWidth, c.ActualHeight)); }
                 r.Render(v); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(r)); using (var f = File.Create(_args[i + 1])) png.Save(f);
