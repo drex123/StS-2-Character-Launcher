@@ -20,9 +20,17 @@ namespace Sts2Launcher
                 catch (Exception x) { Files.Log("pack: " + x); code = 1; }
                 Shutdown(code); return;
             }
+            if (e.Args.Length == 2 && e.Args[0] == "--release")
+            {
+                int code = 0; try { SelfUpdate.Publish(e.Args[1]); } catch (Exception x) { Files.Log("release: " + x); code = 1; }
+                Shutdown(code); return;
+            }
+            // --updated: started by the previous version, which is just closing
+            bool updated = e.Args.Length == 1 && e.Args[0] == "--updated"; var args = updated ? new string[0] : e.Args;
             bool first; _one = new Mutex(true, "STS2-Launcher", out first);
-            if (!first && e.Args.Length == 0) { MessageBox.Show("Лаунчер уже відкрито.", "Лаунчер"); Shutdown(); return; }
-            new MainWindow(e.Args).Show();
+            if (!first && updated) try { first = _one.WaitOne(10000); } catch (AbandonedMutexException) { first = true; }
+            if (!first && args.Length == 0) { MessageBox.Show("Лаунчер уже відкрито.", "Лаунчер"); Shutdown(); return; }
+            SelfUpdate.Clean(); new MainWindow(args, updated).Show();
         }
     }
 }

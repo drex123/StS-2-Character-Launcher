@@ -27,9 +27,9 @@ namespace Sts2Launcher
         readonly System.Windows.Threading.DispatcherTimer _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         static readonly TimeSpan Every = TimeSpan.FromMinutes(30);
 
-        public MainWindow(string[] args)
+        public MainWindow(string[] args, bool updated)
         {
-            _args = args; InitializeComponent(); L.MoveOldUnlock();
+            _args = args; _updated = updated; InitializeComponent(); L.MoveOldUnlock();
             foreach (var o in Options)
             {
                 var c = new CheckBox { Margin = new Thickness(0, 5, 0, 7), IsChecked = L.Set.Options.Contains(o[0]), Tag = o[0], Content = Stack(Line(o[1], 14.5), Small(o[2])) };
@@ -44,13 +44,34 @@ namespace Sts2Launcher
             }
             UpdateBox.IsChecked = L.Set.Update;
             RoutedEventHandler auto = async (s, e) => { L.Set.Update = UpdateBox.IsChecked == true; L.Save(); if (L.Set.Update && L.Pending().Count > 0) await Refresh(true); }; UpdateBox.Checked += auto; UpdateBox.Unchecked += auto;
-            _timer.Tick += async (s, e) => { if (Idle && (DateTime.Now - _checked > Every || L.Set.Update && !Launcher.Running() && _waiting && L.Pending().Count > 0)) await Refresh(true); };
-            Loaded += async (s, e) => { await Refresh(true); _timer.Start(); if (_args.Length > 0) await Script(); };
+            _timer.Tick += async (s, e) => { if (Idle && (DateTime.Now - _checked > Every || L.Set.Update && !Launcher.Running() && _waiting && L.Pending().Count > 0)) { await Refresh(true); await LookSelf(); } };
+            Loaded += async (s, e) => { if (_args.Length == 0 && await SelfAtStart()) return; await Refresh(true); if (_updated) Say("Лаунчер оновлено до версії " + SelfUpdate.Current + ". " + _note, 0); _timer.Start(); if (_args.Length > 0) await Script(); };
             Activated += (s, e) => { if (!_busy) Draw(); };
         }
         static TextBlock Line(string t, double size) => new TextBlock { Text = t, FontSize = size };
         TextBlock Small(string t) => new TextBlock { Text = t, Style = (Style)FindResource("Small") };
         static StackPanel Stack(params UIElement[] all) { var p = new StackPanel(); foreach (var a in all) p.Children.Add(a); return p; }
+
+        readonly bool _updated; Release _self;
+        /// <summary>Before anything else: a newer launcher installs itself and starts again. True when this one is closing.</summary>
+        async Task<bool> SelfAtStart()
+        {
+            Say("Перевіряю версію лаунчера…", -1); Lock(false); var look = LookSelf(); await Task.WhenAny(look, Task.Delay(6000)); Lock(true); Say("", 0);
+            return _self != null && L.Set.UpdateSelf && !_updated && await InstallSelf(true);
+        }
+        /// <summary>While the window is in use the launcher only offers the button and does not restart by itself.</summary>
+        async Task LookSelf()
+        {
+            _self = await SelfUpdate.Look(L.Home); SelfButton.Visibility = _self == null ? Visibility.Collapsed : Visibility.Visible; if (_self != null) SelfButton.Content = "Оновити лаунчер до " + _self.version;
+        }
+        async Task<bool> InstallSelf(bool quiet)
+        {
+            if (_busy || _self == null) return false; bool done = false; var r = _self;
+            await Work(async () => { Say("Оновлюю лаунчер до " + r.version + "…", -1); await SelfUpdate.Install(L.Home, r, Say); done = true; }, "Перезапускаю лаунчер…", quiet);
+            if (!done) return false;
+            _timer.Stop(); SelfUpdate.Restart(); Application.Current.Shutdown(); return true;
+        }
+        async void UpdateSelfNow(object s, RoutedEventArgs e) { TakeSettings(); await InstallSelf(false); }
 
         bool _waiting; // an update was found while the game was running
         bool Idle => !_busy && SettingsPage.Visibility != Visibility.Visible && OwnedWindows.Count == 0;
@@ -92,7 +113,7 @@ namespace Sts2Launcher
             }
             finally { _busy = false; Lock(true); Draw(); }
         }
-        void Lock(bool on) { PlayButton.IsEnabled = CleanButton.IsEnabled = ReloadButton.IsEnabled = MainPage.IsEnabled = SettingsPage.IsEnabled = on; }
+        void Lock(bool on) { PlayButton.IsEnabled = CleanButton.IsEnabled = SelfButton.IsEnabled = ReloadButton.IsEnabled = MainPage.IsEnabled = SettingsPage.IsEnabled = on; }
         void Say(string text, double part)
         {
             Dispatcher.Invoke(() => { Status.Text = text; Bar.Visibility = part == 0 ? Visibility.Hidden : Visibility.Visible; Bar.IsIndeterminate = part < 0; Bar.Value = Math.Max(0, part); });
@@ -176,11 +197,11 @@ namespace Sts2Launcher
             TakeSettings(); await Work(async () => { if (L.Set.Backup) { Say("Копіюю збереження…", -1); await Task.Run(() => L.Backup()); } L.Start(true); }, "Запускаю чисту гру через Steam"); After();
         }
         void After() { if (L.Set.CloseAfter && Status.Text.StartsWith("Запускаю")) Close(); }
-        async void Reload(object s, RoutedEventArgs e) { TakeSettings(); await Refresh(); }
+        async void Reload(object s, RoutedEventArgs e) { TakeSettings(); await Refresh(); await LookSelf(); }
         async void ShowSettings(object s, RoutedEventArgs e)
         {
             bool open = SettingsPage.Visibility != Visibility.Visible;
-            if (open) { GameBox.Text = L.Set.Game; RepoBox.Text = string.Join("\r\n", L.Set.Repos); CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
+            if (open) { SelfBox.IsChecked = L.Set.UpdateSelf; SelfLine.Text = "Версія лаунчера " + SelfUpdate.Current; GameBox.Text = L.Set.Game; RepoBox.Text = string.Join("\r\n", L.Set.Repos); CloseBox.IsChecked = L.Set.CloseAfter; BackupBox.IsChecked = L.Set.Backup; }
             bool other = false; if (!open) other = TakeSettings();
             SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed; MainPage.Visibility = open ? Visibility.Collapsed : Visibility.Visible; SettingsButton.Content = open ? "Готово" : "Налаштування";
             if (other) await Refresh(); else Draw();
@@ -188,7 +209,7 @@ namespace Sts2Launcher
         bool TakeSettings()
         {
             if (SettingsPage.Visibility != Visibility.Visible) return false;
-            var repos = RepoBox.Text.Split('\r', '\n').Select(r => r.Trim().TrimEnd('/')).Where(r => r != "").Distinct().ToList(); bool other = !repos.SequenceEqual(L.Set.Repos); L.Set.Repos = repos; L.Set.Game = GameBox.Text.Trim(); L.Set.CloseAfter = CloseBox.IsChecked == true; L.Set.Backup = BackupBox.IsChecked == true; L.Save(); return other;
+            var repos = RepoBox.Text.Split('\r', '\n').Select(r => r.Trim().TrimEnd('/')).Where(r => r != "").Distinct().ToList(); bool other = !repos.SequenceEqual(L.Set.Repos); L.Set.Repos = repos; L.Set.Game = GameBox.Text.Trim(); L.Set.CloseAfter = CloseBox.IsChecked == true; L.Set.UpdateSelf = SelfBox.IsChecked == true; L.Set.Backup = BackupBox.IsChecked == true; L.Save(); return other;
         }
         void PickGame(object s, RoutedEventArgs e)
         {

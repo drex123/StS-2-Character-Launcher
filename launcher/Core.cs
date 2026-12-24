@@ -36,12 +36,12 @@ namespace Sts2Launcher
 
     public class Settings
     {
-        public string Repo = "" /* version 1.0 had a single one */, Game = "", Saves = "", Driver = "", PublishRepo = "", PublishTo = "";
+        public string Repo = "" /* version 1.0 had a single one */, Game = "", Saves = "", Driver = "", PublishRepo = "", PublishTo = "", LauncherFrom = "" /* empty: the launcher's own repository */;
         public Dictionary<string, bool> Mods = new Dictionary<string, bool>();
         public List<string> Options = new List<string>(), Repos = new List<string>();
         /// <summary>Mod id: the repository it was installed from. Only that author may update it.</summary>
         public Dictionary<string, string> From = new Dictionary<string, string>();
-        public bool Update = true, Backup = true, CloseAfter = false, OldUnlockMoved = false;
+        public bool Update = true, UpdateSelf = true, Backup = true, CloseAfter = false, OldUnlockMoved = false;
     }
 
     public class InstalledMod { public string Id, Name, Version, Dir; public bool On; }
@@ -189,6 +189,7 @@ namespace Sts2Launcher
             Set.Repo = "";
             if (!IsGame(Set.Game)) Set.Game = FindGame() ?? "";
         }
+        public string Home => string.IsNullOrEmpty(Set.LauncherFrom) ? Defaults.Repos[0] : Set.LauncherFrom;
         public void Save() { File.WriteAllText(SetFile, Json.Write(Set)); }
 
         // ---------- the game ----------
