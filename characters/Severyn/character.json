@@ -15,5 +15,13 @@
   ],
   "replaces": [
     "Upyr"
-  ]
+  ],
+  "gallery": {
+    "data": "characters/Severyn/gallery.zip",
+    "data_sha256": "3737d1a1cfeec70ad0b1f832825a3e076eb7bfcf8a62f3e095698495a28118f5",
+    "motion": "characters/Severyn/motion.zip",
+    "motion_sha256": "e3dc67a22875fd2e59f85f5a172a91fa4e35f882b7870e847acf333baf2623b7",
+    "data_size": 4540017,
+    "motion_size": 15603446
+  }
 }

@@ -1,0 +1,11 @@
+{
+  "id": "LauncherGallery",
+  "name": "Галерея лаунчера",
+  "author": "Severyn mod project",
+  "description": "Читає карти, реліквії та анімації персонажів для лаунчера. Діє лише під час експорту.",
+  "version": "1.0.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": false,
+  "min_game_version": "0.115.0"
+}

@@ -8,6 +8,11 @@ namespace Sts2Launcher
     public partial class App : Application
     {
         static Mutex _one;
+        async void ReadGallery(string repo, string id)
+        {
+            int code = 0; ShutdownMode = ShutdownMode.OnExplicitShutdown; try { await Gallery.Publish(new Launcher(), repo, id, (t, p) => { }); Files.Log("gallery " + id); } catch (Exception x) { Files.Log("gallery: " + x); code = 1; }
+            Shutdown(code);
+        }
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
@@ -20,6 +25,8 @@ namespace Sts2Launcher
                 catch (Exception x) { Files.Log("pack: " + x); code = 1; }
                 Shutdown(code); return;
             }
+            // --gallery <repository folder> <mod id>: read cards and animations from the installed mod (the game runs for about a minute)
+            if (e.Args.Length == 3 && e.Args[0] == "--gallery") { ReadGallery(e.Args[1], e.Args[2]); return; }
             if (e.Args.Length == 2 && e.Args[0] == "--release")
             {
                 int code = 0; try { SelfUpdate.Publish(e.Args[1]); } catch (Exception x) { Files.Log("release: " + x); code = 1; }

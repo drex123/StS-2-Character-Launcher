@@ -10,11 +10,12 @@ namespace Sts2Launcher
 {
     public partial class PublishWindow : Window
     {
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int what, ref int value, int size); // dark title bar
         readonly Launcher _l;
         public PublishWindow(Launcher l)
         {
-            _l = l; InitializeComponent();
-            foreach (var r in l.Set.Repos) Targets.Children.Add(new RadioButton { Content = new TextBlock { Text = r }, Tag = r, GroupName = "target", Foreground = (Brush)FindResource("Text"), Margin = new Thickness(0, 0, 0, 6), IsChecked = r == l.Set.PublishTo });
+            _l = l; InitializeComponent(); SourceInitialized += (s, e) => { int on = 1; DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle, 20, ref on, 4); };
+            foreach (var r in l.Set.Repos) Targets.Children.Add(new RadioButton { Content = r, Tag = r, GroupName = "target", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), IsChecked = r == l.Set.PublishTo });
         }
         string Folder(string title, string start)
         {
@@ -27,11 +28,12 @@ namespace Sts2Launcher
             string mod = ModBox.Text.Trim(), img = ImageBox.Text.Trim(), name = NameBox.Text.Trim(), about = AboutBox.Text.Trim(), known = _l.Set.PublishRepo;
             var repo = Targets.Children.OfType<RadioButton>().Where(r => r.IsChecked == true).Select(r => (string)r.Tag).FirstOrDefault();
             if (repo == null) { State.Text = "Вибери, у який репозиторій викласти."; return; }
-            if (MessageBox.Show(this, $"Викласти персонажа в {repo}?\n\nЙого файли зможе завантажити кожен, хто бачить репозиторій.", Title, MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
             _l.Set.PublishTo = repo; _l.Save(); PackPush.IsEnabled = false; State.Text = "Готую й надсилаю. Якщо GitHub попросить увійти, відкриється його вікно.";
             try
             {
-                var h = await Task.Run(() => { var dir = Publish.Copy(repo, known); var x = Publish.Add(mod, img, name, about, dir); Publish.Push(dir, $"{x.name} {x.version}"); return x; });
+                string dir = null; var h = await Task.Run(() => { dir = Publish.Copy(repo, known); return Publish.Add(mod, img, name, about, dir); });
+                if (GalleryBox.IsChecked == true) await Gallery.Publish(_l, dir, h.id, (t, p) => Dispatcher.Invoke(() => State.Text = t));
+                State.Text = "Надсилаю на GitHub…"; await Task.Run(() => Publish.Push(dir, $"{h.name} {h.version}"));
                 State.Text = $"Готово: {h.name} {h.version} уже на GitHub. У лаунчері з'явиться за кілька хвилин.";
             }
             catch (Exception x) { Files.Log("publish: " + x); State.Text = x is Oops ? x.Message : "Не вдалося: " + x.Message; }

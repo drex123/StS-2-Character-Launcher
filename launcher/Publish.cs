@@ -42,7 +42,7 @@ namespace Sts2Launcher
                 {
                     id = id, version = version, author = get("author"), min_game_version = get("min_game_version"), character_id = string.IsNullOrEmpty(old?.character_id) ? id.ToUpperInvariant() : old.character_id,
                     name = name != "" ? name : get("name") != "" ? get("name") : id, description = description != "" ? description : old != null ? old.description : get("description"),
-                    sha256 = Files.Hash(temp), size = new FileInfo(temp).Length, image = old?.image ?? "", replaces = old?.replaces ?? new List<string>()
+                    sha256 = Files.Hash(temp), size = new FileInfo(temp).Length, image = old?.image ?? "", replaces = old?.replaces ?? new List<string>(), gallery = old?.gallery
                 };
                 foreach (var f in Directory.GetFiles(dir, id + "-*.zip.*")) File.Delete(f); // parts of the previous version, git keeps them in its history
                 using (var from = File.OpenRead(temp))

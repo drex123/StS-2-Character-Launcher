@@ -6,17 +6,20 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>STS2-Launcher</AssemblyName>
     <RootNamespace>Sts2Launcher</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <ApplicationIcon>icon.ico</ApplicationIcon>
+    <Prefer32Bit>false</Prefer32Bit>
     <DebugType>none</DebugType>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Core.cs;Publish.cs;SelfUpdate.cs;MainWindow.xaml.cs;PublishWindow.xaml.cs;App.xaml.cs" />
-    <Resource Include="icon.ico;assets\*.png;assets\*.jpg" />
+    <Compile Include="Core.cs;Publish.cs;Gallery.cs;Motion.cs;CardView.cs;HeroPage.cs;SelfUpdate.cs;MainWindow.xaml.cs;PublishWindow.xaml.cs;App.xaml.cs" />
+    <Resource Include="icon.ico" />
     <EmbeddedResource Include="options-mod\bin\LauncherOptions.dll" LogicalName="LauncherOptions.dll" />
     <EmbeddedResource Include="options-mod\LauncherOptions.json" LogicalName="LauncherOptions.json" />
+    <EmbeddedResource Include="gallery-mod\bin\LauncherGallery.dll" LogicalName="LauncherGallery.dll" />
+    <EmbeddedResource Include="gallery-mod\LauncherGallery.json" LogicalName="LauncherGallery.json" />
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />

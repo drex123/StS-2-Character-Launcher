@@ -28,6 +28,8 @@ namespace Sts2Launcher
         public List<string> replaces = new List<string>();
         /// <summary>The repository it was read from.</summary>
         [ScriptIgnore] public string From = "";
+        /// <summary>Cards, items and animations for the character's page. Null when the author has not published them.</summary>
+        public GalleryRef gallery;
     }
     public class Catalog { public int format = 1; public List<Hero> characters = new List<Hero>(); }
 
@@ -215,7 +217,7 @@ namespace Sts2Launcher
             try { return ((string)Json.Map(File.ReadAllText(Path.Combine(Set.Game, "release_info.json")))["version"]).TrimStart('v'); } catch { return ""; }
         }
         public static bool Running() => Process.GetProcessesByName("SlayTheSpire2").Length > 0;
-        void Ready()
+        public void Ready()
         {
             if (!IsGame(Set.Game)) throw new Oops("Гру не знайдено. Вкажи теку Slay the Spire 2 у налаштуваннях.");
             if (Running()) throw new Oops("Гра вже запущена. Закрий її та спробуй ще раз.");
@@ -245,7 +247,7 @@ namespace Sts2Launcher
             }
             return list;
         }
-        void Turn(InstalledMod m, bool on)
+        public void Turn(InstalledMod m, bool on)
         {
             if (m.On == on) return;
             var to = Path.Combine(on ? Mods : Off, Path.GetFileName(m.Dir));
@@ -312,7 +314,7 @@ namespace Sts2Launcher
             c.characters = c.characters.Where(h => h != null && Files.GoodId(h.id) && h.parts != null && h.parts.Count > 0 && h.parts.All(Files.GoodPath) && (string.IsNullOrEmpty(h.image) || Files.GoodPath(h.image))).ToList();
             // the launcher's own mods cannot come from outside
             c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
-            foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.From = repo; }
+            foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.From = repo; var g = h.gallery; if (g != null && (!Files.GoodPath(g.data) || g.data_sha256 == null || !Regex.IsMatch(g.data_sha256, "^[0-9a-fA-F]{64}$") || !string.IsNullOrEmpty(g.motion) && !Files.GoodPath(g.motion))) h.gallery = null; else if (g != null) g.motion = g.motion ?? ""; }
             return c;
         }
         public string ImageFile(Hero h) => Path.Combine(Cache, Plain(h.From) + "-" + h.id + "-" + Plain(h.version) + Path.GetExtension(h.image));
@@ -344,7 +346,7 @@ namespace Sts2Launcher
             }
             finally { try { Directory.Delete(temp, true); } catch (Exception e) { Files.Log("temp: " + e.Message); } }
         }
-        static void Unzip(string zip, string to)
+        public static void Unzip(string zip, string to)
         {
             var root = Path.GetFullPath(to) + "\\"; Directory.CreateDirectory(root); long total = 0;
             using (var z = ZipFile.OpenRead(zip))
@@ -422,6 +424,7 @@ namespace Sts2Launcher
             foreach (var m in Installed().Where(m => m.Id != OptionsMod)) Turn(m, Wanted(m.Id, m.On));
             WriteOptions();
         }
+        public static void Embedded(string name, string dir) { using (var from = typeof(Launcher).Assembly.GetManifestResourceStream(name)) using (var to = File.Create(Path.Combine(dir, name))) from.CopyTo(to); }
         void WriteOptions()
         {
             var have = Installed().FirstOrDefault(m => m.Id == OptionsMod);
@@ -429,7 +432,7 @@ namespace Sts2Launcher
             if (have != null) Turn(have, true);
             var dir = Path.Combine(Mods, OptionsMod); Directory.CreateDirectory(dir);
             foreach (var n in new[] { "LauncherOptions.dll", "LauncherOptions.json" })
-                using (var from = typeof(Launcher).Assembly.GetManifestResourceStream(n)) using (var to = File.Create(Path.Combine(dir, n))) from.CopyTo(to);
+                Embedded(n, dir);
             File.WriteAllLines(Path.Combine(dir, "options.txt"), Set.Options);
         }
         /// <summary>The older one-purpose mod would override the tick for characters: replace it with that tick, once.</summary>
