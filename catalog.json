@@ -2,6 +2,30 @@
   "format": 1,
   "characters": [
     {
+      "id": "Kaidannyk",
+      "name": "Кайданник",
+      "version": "0.5.2",
+      "author": "Kaidannyk mod project",
+      "description": "В'язень у балахоні з лахміття. Ланцюги або захищають його, або сковують і рвуть ворогів. 91 карта, власні реліквії та зілля.",
+      "image": "characters/Kaidannyk/preview.jpg",
+      "character_id": "KAIDANNYK",
+      "min_game_version": "0.115.0",
+      "sha256": "0d5759b07c5c3bb7dbeb84b1a65bf118527523d3301f3720bf79cc7e13d7f81b",
+      "size": 24215255,
+      "parts": [
+        "characters/Kaidannyk/Kaidannyk-0.5.2.zip.001"
+      ],
+      "replaces": [],
+      "gallery": {
+        "data": "characters/Kaidannyk/gallery.zip",
+        "data_sha256": "2b4ce83a56b39927b42aaec766fcb545d53905887abadfae899e51fa579aa171",
+        "motion": "characters/Kaidannyk/motion.zip",
+        "motion_sha256": "2105755d72867e9d076c3637cfaa4ad505103b4b43418b6814a9c7ea606d126a",
+        "data_size": 2573324,
+        "motion_size": 12502502
+      }
+    },
+    {
       "id": "Severyn",
       "name": "Северин",
       "version": "0.8.18",
