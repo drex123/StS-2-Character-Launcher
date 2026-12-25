@@ -3,9 +3,9 @@ import json,sys,os,re,io,time,shutil,subprocess,threading,traceback,zipfile,http
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
-import store,mod,rig,art,text,foreign,update
+import store,mod,rig,art,text,foreign,update,quiet
 from store import HOME,GAMEDATA
-VERSION='1.0.2';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
+VERSION='1.1.0';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
 ORIGINALS=('IRONCLAD','SILENT','DEFECT','REGENT','NECROBINDER')
 def point():
  g=store.game();foreign.MODS=(g/'mods') if g else HOME/'no-game';foreign.STORE=HOME/'mods'
@@ -21,30 +21,42 @@ def others():
 # ---------- data of the game: read once by the game itself, kept only here ----------
 job=dict(state='idle',error='')
 def export():
+ """The engine works out of sight, so the studio stays usable and even a running game does not matter."""
  def work():
-  D=None
   try:
-   g=store.need_game();store.closed();D=mod.install(EXPORT,export=True);T=HOME/'game-new'
-   if T.exists():shutil.rmtree(T)
-   T.mkdir(parents=True);env=dict(os.environ,SteamAppId='2868840',SteamGameId='2868840')
-   p=subprocess.Popen([str(g/'SlayTheSpire2.exe'),'--windowed','--resolution','1280x720','--','herokit-export',str(T)],cwd=g,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);end=time.time()+300
-   while p.poll() is None and time.time()<end:time.sleep(.5)
-   if p.poll() is None:p.kill();p.wait()
-   assert (T/'game.json').exists(),'Гра закрилася, але даних не віддала. Перевір, чи дозволені в грі моди, і спробуй ще раз.'
+   T=HOME/'game-new'
+   try:
+    g=store.need_game();O=mod.build(EXPORT,True);D=g/'mods'/EXPORT;assert not D.exists() or mod.is_kit(D/f'{EXPORT}.dll') or not list(D.iterdir()),f'У грі є чужий мод «{EXPORT}». Студія його не чіпає.'
+    D.mkdir(parents=True,exist_ok=True)
+    for e in('dll','pck','json'):shutil.copy2(O/f'{EXPORT}.{e}',D/f'{EXPORT}.{e}')
+    if T.exists():shutil.rmtree(T)
+    T.mkdir(parents=True);ended=quiet.run(g,['herokit-export',T],[EXPORT])
+   finally:
+    for _ in range(20):
+     if sweep():break
+     time.sleep(.3)
+    store.free.set()
+   assert ended,'Гра не віддала даних за п’ять хвилин. Спробуй ще раз.'
+   assert (T/'game.json').exists(),'Гра не віддала даних. Перевір, чи всі моди підходять до твоєї версії гри. Подробиці в EditorData\\game-read.log.'
    json.loads((T/'game.json').read_text(encoding='utf-8-sig'))
    with LOCK:
     if GAMEDATA.exists():shutil.rmtree(GAMEDATA)
     shutil.move(str(T),str(GAMEDATA))
    job.update(state='done')
-  except Exception as e:job.update(state='error',error=str(e) or 'Не вдалося прочитати гру.')
-  finally:
-   if D:
-    for _ in range(20):
-     try:mod.uninstall(EXPORT);break
-     except Exception:time.sleep(.5)
+  except Exception as e:traceback.print_exc();job.update(state='error',error=str(e) if isinstance(e,AssertionError) and str(e) else 'Не вдалося прочитати дані гри.')
  with LOCK:
-  assert job['state']!='run','Гру вже читаю.';store.need_game();store.closed();job.update(state='run',error='')
+  assert job['state']!='run','Дані гри вже читаються.';store.need_game();job.update(state='run',error='');store.free.clear()
  threading.Thread(target=work,daemon=True).start()
+def sweep():
+ """takes the reading helper out of the game; True when it is not there"""
+ g=store.game();D=g/'mods'/EXPORT if g else None
+ if not D or not D.exists():return True
+ if not mod.is_kit(D/f'{EXPORT}.dll') and list(D.iterdir()):return True
+ try:
+  for e in('dll','pck','json'):(D/f'{EXPORT}.{e}').unlink(missing_ok=True)
+  if not list(D.iterdir()):D.rmdir()
+  return True
+ except OSError:return False
 def installed(i):
  g=store.game();f=g/'mods'/i/f'{i}.json' if g else None
  try:return json.loads(f.read_text(encoding='utf8')).get('version') if f and f.exists() else None
@@ -286,6 +298,7 @@ def main():
  if '--after' in sys.argv:update.wait_for(int(sys.argv[sys.argv.index('--after')+1]))
  s=serve()
  if not s:return
+ sweep()
  url=f'http://127.0.0.1:{PORT}/'
  try:
   if '--server' in sys.argv:print(url,flush=True);s.serve_forever();return
@@ -297,4 +310,8 @@ def main():
  except KeyboardInterrupt:pass
  finally:
   if helper['p']:helper['p'].terminate()
+  if quiet.stop():
+   for _ in range(20):
+    if sweep():break
+    time.sleep(.2)
 if __name__=='__main__':main()

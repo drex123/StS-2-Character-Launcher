@@ -32,7 +32,8 @@ def game():
 def need_game():
  g=game();assert g and good(g),'Не знайшов гру. Вкажи її папку в налаштуваннях редактора.';return g
 def running():return 'slaythespire' in subprocess.run(['tasklist'],capture_output=True,text=True,errors='ignore',creationflags=NOWIN).stdout.lower()
-def closed():assert not running(),'Гра зараз запущена. Закрий її й спробуй ще раз.'
+free=threading.Event();free.set() # cleared while the game's data is being read out of sight
+def closed():free.wait(90);assert not running(),'Гра зараз запущена. Закрий її й спробуй ще раз.'
 # ---------- projects ----------
 def safe(i):assert re.fullmatch(r'[A-Z][A-Za-z]{1,39}',i or ''),'Неправильна назва проєкту.';return i
 def box(i):return PROJ/safe(i)

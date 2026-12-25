@@ -25,7 +25,7 @@ namespace Sts2Launcher
                 catch (Exception x) { Files.Log("pack: " + x); code = 1; }
                 Shutdown(code); return;
             }
-            // --gallery <repository folder> <mod id>: read cards and animations from the installed mod (the game runs for about a minute)
+            // --gallery <repository folder> <mod id>: read cards and animations from the installed mod (out of sight, under a minute)
             if (e.Args.Length == 3 && e.Args[0] == "--gallery") { ReadGallery(e.Args[1], e.Args[2]); return; }
             if (e.Args.Length == 2 && e.Args[0] == "--release")
             {

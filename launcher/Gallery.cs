@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -135,25 +136,48 @@ namespace Sts2Launcher
         });
 
         // ---------- reading a character out of the game ----------
-        /// <summary>Starts the game with the helper mod; it writes down every modded character and closes. Returns the folder with the raw export.</summary>
-        static async Task<string> Export(Launcher l, string id, Action<string, double> say)
+        static CancellationTokenSource _stop; static Task _reading; static Action _undo;
+        /// <summary>The game's engine is being read out of sight right now.</summary>
+        public static bool Reading => _stop != null;
+        /// <summary>Ends the reading, if there is one, and waits until the mods are as they were.</summary>
+        public static async Task Stop() { var t = _reading; _stop?.Cancel(); if (t != null) try { await t; } catch { } }
+        /// <summary>The window is closing: there is no time to wait, the engine ends with the launcher.</summary>
+        public static void Abandon() { _stop?.Cancel(); for (int i = 0; i < 25 && _undo != null; i++) { Thread.Sleep(100); try { _undo?.Invoke(); } catch { } } }
+        /// <summary>A helper left behind by a reading that was cut off.</summary>
+        public static void Sweep(Launcher l) { try { if (!Reading && Launcher.IsGame(l.Set.Game) && !Launcher.Running() && Directory.Exists(Path.Combine(l.Mods, Mod))) Directory.Delete(Path.Combine(l.Mods, Mod), true); } catch (Exception e) { Files.Log("gallery sweep: " + e.Message); } }
+        static Task<string> Export(Launcher l, string id, Action<string, double> say, bool all)
         {
-            l.Ready(); var m = l.Installed().FirstOrDefault(x => x.Id == id); if (m == null) throw new Oops("Спершу завантаж цього персонажа.");
-            bool was = m.On; var to = Path.Combine(Root, ".export"); if (Directory.Exists(to)) Directory.Delete(to, true); Directory.CreateDirectory(to);
-            var mod = Path.Combine(l.Mods, Mod); Process p = null;
+            if (Reading) throw new Oops("Лаунчер уже зчитує картки. Зачекай, доки він закінчить."); var t = Export2(l, id, say, all); _reading = t; return t;
+        }
+        /// <summary>The game's engine works out of sight with the helper mod: one copy writes the cards, another draws the animations. Returns the folder with the raw export.</summary>
+        static async Task<string> Export2(Launcher l, string id, Action<string, double> say, bool all)
+        {
+            if (!Launcher.IsGame(l.Set.Game)) throw new Oops("Гру не знайдено. Вкажи теку Slay the Spire 2 у налаштуваннях."); var m = l.Installed().FirstOrDefault(x => x.Id == id); if (m == null) throw new Oops("Спершу завантаж цього персонажа.");
+            var stop = _stop = new CancellationTokenSource(); bool was = m.On; var to = Path.Combine(Root, ".export"); var mod = Path.Combine(l.Mods, Mod);
+            _undo = () => { if (Directory.Exists(mod)) Directory.Delete(mod, true); l.Turn(m, was); _undo = null; };
             try
             {
+                if (Directory.Exists(to)) Directory.Delete(to, true); foreach (var part in new[] { "cards", "clips" }) Directory.CreateDirectory(Path.Combine(to, part));
                 l.Turn(m, true); Directory.CreateDirectory(mod); Launcher.Embedded(Mod + ".dll", mod); Launcher.Embedded(Mod + ".json", mod);
-                say("Гра читає картки й анімації. Вона закриється сама приблизно за хвилину…", -1);
-                var s = new ProcessStartInfo(Path.Combine(l.Set.Game, "SlayTheSpire2.exe"), $"--windowed --resolution 1280x720 -- launcher-gallery \"{to}\" {id}") { UseShellExecute = false, WorkingDirectory = l.Set.Game };
-                s.EnvironmentVariables["SteamAppId"] = Launcher.AppId; s.EnvironmentVariables["SteamGameId"] = Launcher.AppId; p = Process.Start(s);
-                if (!await Task.Run(() => p.WaitForExit(300000))) { p.Kill(); p.WaitForExit(10000); throw new Oops("Гра не відповіла за п'ять хвилин. Її закрито, картки не прочитано."); }
-                if (!File.Exists(Path.Combine(to, "finished.txt"))) throw new Oops("Гра закрилася раніше, ніж прочитала картки. Перевір, що Steam запущено, а моди в грі дозволено, і спробуй ще раз.");
-                return to;
+                say("Зчитую картки й анімації у фоні…", -1); var mods = new[] { id, Mod };
+                Func<string, bool, Task> read = (part, draw) => Quiet.Run(l.Set.Game, $"launcher-gallery \"{Path.Combine(to, part)}\" {id} {part}", draw, l.Set.Driver, mods, "read-" + part + ".log", stop.Token);
+                var clips = read("clips", true); try { await read("cards", false); } catch { stop.Cancel(); try { await clips; } catch { } throw; }
+                if (!File.Exists(Path.Combine(to, "cards", "finished.txt"))) { stop.Cancel(); try { await clips; } catch { } throw new Oops("Гра не віддала карток. Перевір, чи персонаж підходить до твоєї версії гри. Подробиці в LauncherData\\read-cards.log."); }
+                var from = Pick(Path.Combine(to, "cards"), id); say("Картки вже є, домальовую анімації…", -1);
+                try
+                {
+                    await clips; var moving = Pick(Path.Combine(to, "clips"), id); var d = Json.Read<GalleryData>(File.ReadAllText(Path.Combine(from, "gallery.json")));
+                    d.clips = Json.Read<GalleryData>(File.ReadAllText(Path.Combine(moving, "gallery.json"))).clips; var anim = Path.Combine(from, "anim"); if (Directory.Exists(anim)) Directory.Delete(anim, true); Directory.Move(Path.Combine(moving, "anim"), anim);
+                    File.WriteAllText(Path.Combine(from, "gallery.json"), Json.Write(d));
+                }
+                catch (Exception e) when (!all && !(e is OperationCanceledException)) { Files.Log("no animations: " + e); } // the cards are worth showing without them
+                return Path.Combine(to, "cards");
             }
+            catch (OperationCanceledException) { throw new Oops("Зчитування зупинено."); }
             finally
             {
-                try { if (Directory.Exists(mod)) Directory.Delete(mod, true); l.Turn(m, was); } catch (Exception e) { Files.Log("gallery mod: " + e.Message); }
+                for (int i = 0; i < 10 && _undo != null; i++) try { _undo(); } catch (Exception e) { if (i == 9) Files.Log("gallery mod: " + e.Message); await Task.Delay(300); }
+                _undo = null; _stop = null; _reading = null;
             }
         }
         static string Pick(string export, string id)
@@ -165,8 +189,8 @@ namespace Sts2Launcher
         /// <summary>For characters whose author has published no cards: read them from the installed mod, for this computer only.</summary>
         public static async Task ReadHere(Launcher l, Hero h, Action<string, double> say)
         {
-            var raw = await Export(l, h.id, say); var m = l.Installed().First(x => x.Id == h.id); if (!Files.GoodPath(m.Version)) throw new Oops("Неправильний номер версії мода: " + m.Version);
-            say("Готую картинки…", -1); await Task.Run(() => { var to = Local(h.id, m.Version); if (Directory.Exists(to)) Directory.Delete(to, true); Compact(Pick(raw, h.id), to, null, true); Directory.Delete(raw, true); });
+            var raw = await Export(l, h.id, say, false); var m = l.Installed().First(x => x.Id == h.id); if (!Files.GoodPath(m.Version)) throw new Oops("Неправильний номер версії мода: " + m.Version);
+            say("Готую картинки…", -1); await Task.Run(() => { var to = Local(h.id, m.Version); if (Directory.Exists(to)) Directory.Delete(to, true); Compact(Pick(raw, h.id), to, null, true); Directory.Delete(Path.GetDirectoryName(raw), true); });
         }
         /// <summary>For authors: reads the installed character and puts both archives next to it in a copy of the repository.</summary>
         public static async Task Publish(Launcher l, string repo, string id, Action<string, double> say)
@@ -174,7 +198,7 @@ namespace Sts2Launcher
             var dir = Path.Combine(repo, "characters", id); var info = Path.Combine(dir, "character.json"); if (!File.Exists(info)) throw new Oops("У репозиторії немає персонажа " + id + ".");
             var h = Json.Read<Hero>(File.ReadAllText(info)); var m = l.Installed().FirstOrDefault(x => x.Id == id);
             if (m == null || m.Version != h.version) throw new Oops($"Щоб зчитати картки, у грі має стояти та сама версія персонажа ({h.version}).");
-            var raw = await Export(l, id, say); say("Готую картинки…", -1);
+            var raw = await Export(l, id, say, true); say("Готую картинки…", -1);
             await Task.Run(() =>
             {
                 var about = Path.Combine(dir, "about.json"); var temp = Path.Combine(Root, ".pack"); if (Directory.Exists(temp)) Directory.Delete(temp, true);
@@ -182,7 +206,7 @@ namespace Sts2Launcher
                 var r = new GalleryRef { data = $"characters/{id}/gallery.zip" }; var anim = Path.Combine(temp, "anim");
                 if (Directory.Exists(anim)) { r.motion = $"characters/{id}/motion.zip"; Zip(anim, Path.Combine(repo, r.motion)); r.motion_sha256 = Files.Hash(Path.Combine(repo, r.motion)); r.motion_size = new FileInfo(Path.Combine(repo, r.motion)).Length; Directory.Delete(anim, true); }
                 Zip(temp, Path.Combine(repo, r.data)); r.data_sha256 = Files.Hash(Path.Combine(repo, r.data)); r.data_size = new FileInfo(Path.Combine(repo, r.data)).Length;
-                h.gallery = r; File.WriteAllText(info, Json.Write(h)); Sts2Launcher.Publish.Rebuild(repo); Directory.Delete(temp, true); Directory.Delete(raw, true);
+                h.gallery = r; File.WriteAllText(info, Json.Write(h)); Sts2Launcher.Publish.Rebuild(repo); Directory.Delete(temp, true); Directory.Delete(Path.GetDirectoryName(raw), true);
             });
         }
         /// <summary>The same content always gives the same archive, so git stores a new copy only after a real change.</summary>

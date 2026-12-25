@@ -44,12 +44,15 @@ namespace Sts2Launcher
         }
 
         // ---------- loading ----------
+        /// <summary>The reading of this character has begun or ended.</summary>
+        public void Again(string id) { if (!_gone && H.id == id && _g == null) _ = Open(); }
+        int _opening;
         async Task Open()
-        {
+        { int turn = ++_opening; Gallery got = null;
             var bar = new ProgressBar { Width = 260, IsIndeterminate = true, Margin = new Thickness(0, 14, 0, 0) }; var wait = Stack(Text("Відкриваю картки…", 15, "Dim"), bar); wait.HorizontalAlignment = HorizontalAlignment.Center; wait.VerticalAlignment = VerticalAlignment.Center; _body.Children.Clear(); _body.Children.Add(wait); _tabs.Children.Clear(); string problem = null;
-            try { _g = await Gallery.Load(H, _l.Installed().FirstOrDefault(m => m.Id == H.id), (t, p) => Dispatcher.Invoke(() => { bar.IsIndeterminate = p < 0; bar.Value = Math.Max(0, p); })); }
+            try { got = await Gallery.Load(H, _l.Installed().FirstOrDefault(m => m.Id == H.id), (t, p) => Dispatcher.Invoke(() => { bar.IsIndeterminate = p < 0; bar.Value = Math.Max(0, p); })); }
             catch (Exception e) { Files.Log("gallery " + H.id + ": " + e); problem = e is Oops ? e.Message : "Не вдалося завантажити картки. Перевір інтернет і спробуй ще раз."; }
-            if (_gone) return; if (_g == null) { Without(problem); return; }
+            if (_gone || turn != _opening) return; _g = got; if (_g == null) { Without(problem); return; }
             _v = new CardView(_g); _w.Tint(_v.Tint); foreach (var t in Tabs)
             {
                 int n = t[0] == "cards" ? _g.Data.cards.Count : t[0] == "items" ? _g.Data.relics.Count + _g.Data.potions.Count : -1; if (n == 0) continue;
@@ -71,8 +74,9 @@ namespace Sts2Launcher
             if (pic != null) p.Children.Add(new Border { CornerRadius = new CornerRadius(14), Height = 340, Background = new ImageBrush(pic) { Stretch = Stretch.UniformToFill } });
             p.Children.Add(new TextBlock { Text = H.description, FontSize = 16, LineHeight = 25, Margin = new Thickness(0, 20, 0, 0) });
             bool here = _l.Installed().Any(m => m.Id == H.id);
-            p.Children.Add(new TextBlock { Text = problem ?? "Автор ще не виклав карток цього персонажа. " + (here ? "Лаунчер може зчитати їх із гри: вона відкриється приблизно на хвилину й закриється сама." : "Завантаж персонажа, і лаунчер зможе зчитати їх із гри."), Style = R<Style>("Small"), Margin = new Thickness(0, 18, 0, 14) });
-            if (problem != null) p.Children.Add(Go("Спробувати ще раз", async () => await Open())); else if (here) p.Children.Add(Go("Зчитати картки з гри", async () => { if (await _w.Work(() => Gallery.ReadHere(_l, H, _w.Say), "Картки зчитано") && !_gone) await Open(); }));
+            p.Children.Add(new TextBlock { Text = problem ?? "Автор ще не виклав карток цього персонажа. " + (here ? "Лаунчер може зчитати їх зі встановленого мода. Гра при цьому не відкривається." : "Завантаж персонажа, і лаунчер зможе зчитати їх із гри."), Style = R<Style>("Small"), Margin = new Thickness(0, 18, 0, 14) });
+            if (_w.ReadingHero == H.id) { ((TextBlock)p.Children[p.Children.Count - 1]).Text = "Зчитую картки й анімації у фоні. Лаунчером можна користуватися далі, картки з'являться тут самі."; p.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 4, Width = 260, HorizontalAlignment = HorizontalAlignment.Left }); }
+            else if (problem != null) p.Children.Add(Go("Спробувати ще раз", async () => await Open())); else if (here) p.Children.Add(Go("Зчитати картки з гри", async () => await _w.ReadCards(H)));
             _body.Children.Add(Scroll(p)); p.Rise();
         }
         Button Go(string t, Action a) { var b = new Button { Content = t, Style = R<Style>("Primary"), HorizontalAlignment = HorizontalAlignment.Left }; b.Click += (s, e) => a(); return b; }
@@ -282,7 +286,7 @@ namespace Sts2Launcher
         // for pictures of the window: --shot <png> hero <id> [cards|items|card|beast|...]
         public async Task Script(string[] a)
         {
-            if (a.Contains("read")) await _w.Work(() => Gallery.ReadHere(_l, H, _w.Say), "Картки зчитано"); if (a.Contains("read")) await Open();
+            if (a.Contains("read")) await _w.ReadCards(H);
             for (int i = 0; i < 100 && _g == null; i++) await Task.Delay(100); if (_g == null) return; if (a.Contains("cards") || a.Contains("card") || a.Contains("find")) Choose("cards"); if (a.Contains("items")) Choose("items"); await Task.Delay(1800);
             if (a.Contains("up")) { _up = true; Redraw(); } if (a.Contains("find")) { _find.Text = "кров"; _sort = "cost"; Filter(); } if (a.Contains("card")) Detail(_shown, _shown[Math.Min(30, _shown.Count - 1)], a.Contains("up")); if (a.Contains("beast")) { ((RadioButton)_forms.Children[1]).IsChecked = true; await Task.Delay(1500); }
             if (a.Contains("perf"))

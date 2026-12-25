@@ -11,7 +11,7 @@
     <TextBlock Text="Картинка для списку, PNG або JPG"/>
     <DockPanel Margin="0,4,0,10"><Button DockPanel.Dock="Right" Content="Вибрати…" Click="PickImage" Margin="8,0,0,0"/><TextBox x:Name="ImageBox"/></DockPanel>
     <CheckBox x:Name="GalleryBox" IsChecked="True" Margin="0,4,0,6" Content="Додати сторінку з картками й анімаціями"/>
-    <TextBlock Style="{StaticResource Small}" Margin="0,0,0,14" Text="Лаунчер зчитає їх із гри: вона відкриється приблизно на хвилину й закриється сама. Ця версія мода має бути встановлена в грі."/>
+    <TextBlock Style="{StaticResource Small}" Margin="0,0,0,14" Text="Лаунчер зчитає їх у фоні, гра не відкривається. Ця версія мода має бути встановлена в грі."/>
     <TextBlock Text="Куди викласти (потрібен доступ до цього репозиторію)"/>
     <StackPanel x:Name="Targets" Margin="0,6,0,14"/>
     <TextBlock Style="{StaticResource Small}" Margin="0,0,0,12" Text="Викладені файли зможе завантажити кожен, хто бачить репозиторій."/>

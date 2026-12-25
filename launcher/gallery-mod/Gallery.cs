@@ -16,21 +16,22 @@ using List = Godot.Collections.Array;
 
 namespace LauncherGallery;
 
-// Started by the launcher as: SlayTheSpire2.exe -- launcher-gallery <folder> [mod id]
+// Started by the launcher out of sight, twice at once: SlayTheSpire2.exe -- launcher-gallery <folder> <mod id> cards|clips
+// "cards" needs no graphics card (--headless), "clips" draws the animations.
 // Writes what the game itself shows about every modded character into <folder>/<CHARACTER ID>, then closes the game.
 // Without that argument the mod does nothing. No run is started and nothing is saved.
 [HarmonyPatch(typeof(NMainMenu), "_Ready")]
 static class Export
 {
     static bool _ran;
-    static string _dir, _only = "";
+    static string _dir, _only = "", _part = "";
     static readonly Dictionary<string, string> _icons = new();
 
     static void Postfix()
     {
         var args = OS.GetCmdlineUserArgs(); int i = Array.IndexOf(args, "launcher-gallery");
         if (_ran || i < 0 || i + 1 >= args.Length) return;
-        _ran = true; _dir = args[i + 1]; if (i + 2 < args.Length) _only = args[i + 2]; _ = Go();
+        _ran = true; _dir = args[i + 1]; if (i + 2 < args.Length) _only = args[i + 2]; if (i + 3 < args.Length) _part = args[i + 3]; _ = Go();
     }
     static void Log(string s) => GD.Print("GALLERY ", s);
     static async Task Frame() => await NGame.Instance.ToSignal(NGame.Instance.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -65,6 +66,7 @@ static class Export
         var deck = new List();
         foreach (var g in hero.StartingDeck.GroupBy(c => c.Id.Entry)) deck.Add(new Dict { ["id"] = g.Key, ["count"] = g.Count() });
         o["deck"] = deck;
+        if (_part == "clips") { o["clips"] = await Clips(hero, dir); File.WriteAllText(Path.Combine(dir, "gallery.json"), Json.Stringify(o, " ")); return; }
         var first = new List(); foreach (var r in hero.StartingRelics) first.Add(r.Id.Entry); o["start_relics"] = first;
 
         var cards = new List();
@@ -92,7 +94,7 @@ static class Export
             }
             catch (Exception e) { Log("potion " + r.Id.Entry + " " + e.Message); }
         o["potions"] = potions;
-        try { o["clips"] = await Clips(hero, dir); } catch (Exception e) { Log("clips " + e); o["clips"] = new List(); }
+        if (_part == "cards") o["clips"] = new List(); else try { o["clips"] = await Clips(hero, dir); } catch (Exception e) { Log("clips " + e); o["clips"] = new List(); }
         Icon("res://images/packed/sprite_fonts/star_icon.png");
         var icons = new Dict();
         foreach (var path in _icons.Keys.ToArray())

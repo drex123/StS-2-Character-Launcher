@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>STS2-Launcher</AssemblyName>
     <RootNamespace>Sts2Launcher</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <Prefer32Bit>false</Prefer32Bit>
     <DebugType>none</DebugType>
@@ -14,7 +14,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Core.cs;Publish.cs;Gallery.cs;Motion.cs;CardView.cs;HeroPage.cs;SelfUpdate.cs;MainWindow.xaml.cs;PublishWindow.xaml.cs;App.xaml.cs" />
+    <Compile Include="Core.cs;Publish.cs;Gallery.cs;Quiet.cs;Motion.cs;CardView.cs;HeroPage.cs;SelfUpdate.cs;MainWindow.xaml.cs;PublishWindow.xaml.cs;App.xaml.cs" />
     <Resource Include="icon.ico" />
     <EmbeddedResource Include="options-mod\bin\LauncherOptions.dll" LogicalName="LauncherOptions.dll" />
     <EmbeddedResource Include="options-mod\LauncherOptions.json" LogicalName="LauncherOptions.json" />

@@ -59,7 +59,7 @@ namespace Sts2Launcher
             UpdateBox.IsChecked = L.Set.Update;
             RoutedEventHandler auto = async (s, e) => { L.Set.Update = UpdateBox.IsChecked == true; L.Save(); if (L.Set.Update && L.Pending().Count > 0) await Refresh(true); }; UpdateBox.Checked += auto; UpdateBox.Unchecked += auto;
             _timer.Tick += async (s, e) => { if (Idle && (DateTime.Now - _checked > Every || L.Set.Update && !Launcher.Running() && _waiting && L.Pending().Count > 0)) { await Refresh(true); await LookSelf(); } };
-            Loaded += async (s, e) => { if (_args.Length == 0 && await SelfAtStart()) return; await Refresh(true); if (_updated) Say("Лаунчер оновлено до версії " + SelfUpdate.Current + ". " + _note, 0); _timer.Start(); if (_args.Length > 0) await Script(); };
+            Loaded += async (s, e) => { Gallery.Sweep(L); if (_args.Length == 0 && await SelfAtStart()) return; await Refresh(true); if (_updated) Say("Лаунчер оновлено до версії " + SelfUpdate.Current + ". " + _note, 0); _timer.Start(); if (_args.Length > 0) await Script(); };
             Activated += (s, e) => { if (!_busy) Draw(); };
             foreach (var v in new[] { CatalogScroll, OptionsPage, SettingsPage }) Anim.Glide(v);
             foreach (var b in new[] { HeroesButton, OptionsButton, SettingsButton }) b.Foreground = (Brush)FindResource("Dim"); HeroesButton.Foreground = (Brush)FindResource("Text"); Navigation.SizeChanged += (s, e) => MoveMark(0);
@@ -183,7 +183,7 @@ namespace Sts2Launcher
         async void UpdateSelfNow(object s, RoutedEventArgs e) { TakeSettings(); await InstallSelf(false); }
 
         bool _waiting; // an update was found while the game was running
-        bool Idle => !_busy && SettingsPage.Visibility != Visibility.Visible && Modal.Visibility != Visibility.Visible && OwnedWindows.Count == 0;
+        bool Idle => !_busy && ReadingHero == "" && SettingsPage.Visibility != Visibility.Visible && Modal.Visibility != Visibility.Visible && OwnedWindows.Count == 0;
         /// <summary>Reads the authors' lists again and, if the tick is on, installs the updates. A quiet one shows no message box.</summary>
         async Task Refresh(bool quiet = false) => await Work(async () =>
         {
@@ -213,8 +213,8 @@ namespace Sts2Launcher
         }, null);
         public async Task<bool> Work(Func<Task> what, string done, bool quiet = false)
         {
-            if (_busy) return false; _busy = true; Lock(false); string wrong = null;
-            try { await what(); Say(done ?? _note, 0); }
+            if (_busy || quiet && Gallery.Reading) return false; _busy = true; Lock(false); string wrong = null;
+            try { if (Gallery.Reading) { Say("Зупиняю зчитування карток…", -1); await Gallery.Stop(); } await what(); Say(done ?? _note, 0); }
             catch (Exception e)
             {
                 Files.Log("ERROR " + e); Say(e is Oops ? e.Message : "Не вдалося: " + e.Message, 0);
@@ -222,6 +222,16 @@ namespace Sts2Launcher
             }
             finally { _busy = false; Lock(true); Draw(); }
             if (wrong != null && _args.Length == 0 && !quiet) await Ask("Не вийшло", wrong, "Зрозуміло", null); return wrong == null;
+        }
+        public string ReadingHero { get; private set; } = "";
+        /// <summary>Reads the cards out of sight; the window stays free. Any work with the mods ends the reading first.</summary>
+        public async Task ReadCards(Hero h)
+        {
+            if (ReadingHero != "" || _busy) return; ReadingHero = h.id; string wrong = null; Action<string, double> say = (t, p) => { if (!_busy) Say(h.name + ": " + t.Substring(0, 1).ToLower() + t.Substring(1), p); };
+            var work = Gallery.ReadHere(L, h, say); _hero?.Again(h.id);
+            try { await work; if (!_busy) Say("Картки зчитано: " + h.name, 0); }
+            catch (Exception e) { Files.Log("read " + e); wrong = e is Oops ? e.Message : "Не вдалося зчитати картки: " + e.Message; if (!_busy) Say(wrong, 0); }
+            ReadingHero = ""; _hero?.Again(h.id); if (wrong != null && !_busy && _args.Length == 0) await Ask("Картки не зчитано", wrong, "Зрозуміло", null);
         }
         void Lock(bool on) { PlayButton.IsEnabled = CleanButton.IsEnabled = Navigation.IsEnabled = OptionsPage.IsEnabled = ReloadButton.IsEnabled = HeroHost.IsEnabled = MainPage.IsEnabled = SettingsPage.IsEnabled = on; }
         public void Say(string text, double part)
@@ -344,7 +354,7 @@ namespace Sts2Launcher
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             if (IsLoaded) TakeSettings();
-            base.OnClosing(e);
+            base.OnClosing(e); if (!e.Cancel) Gallery.Abandon();
         }
         bool TakeSettings()
         {
