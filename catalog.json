@@ -4,24 +4,24 @@
     {
       "id": "Kaidannyk",
       "name": "Кайданник",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "author": "Kaidannyk mod project",
       "description": "В'язень у балахоні з лахміття. Ланцюги або захищають його, або сковують і рвуть ворогів. 91 карта, власні реліквії та зілля.",
       "image": "characters/Kaidannyk/preview.jpg",
       "character_id": "KAIDANNYK",
       "min_game_version": "0.115.0",
-      "sha256": "e14e96a9ffd6a23a4cd6ba1e7c9a8550b2ad6edce9df393be4a7291412973773",
-      "size": 23388144,
+      "sha256": "f5ee43fc1f74875d19b1854ef353b2ade1f1b7d4a875c2079da0c20aae899c1c",
+      "size": 23388147,
       "parts": [
-        "characters/Kaidannyk/Kaidannyk-0.5.3.zip.001"
+        "characters/Kaidannyk/Kaidannyk-0.5.4.zip.001"
       ],
       "replaces": [],
       "gallery": {
         "data": "characters/Kaidannyk/gallery.zip",
-        "data_sha256": "2b4ce83a56b39927b42aaec766fcb545d53905887abadfae899e51fa579aa171",
+        "data_sha256": "d52000bfda79a64671464fba68e5dcd386ae4cf3bcff39e629322cd1577aab75",
         "motion": "characters/Kaidannyk/motion.zip",
         "motion_sha256": "2105755d72867e9d076c3637cfaa4ad505103b4b43418b6814a9c7ea606d126a",
-        "data_size": 2573324,
+        "data_size": 2573326,
         "motion_size": 12502502
       }
     },
