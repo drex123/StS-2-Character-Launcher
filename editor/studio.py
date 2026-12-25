@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
 import store,mod,rig,art,text,foreign,update
 from store import HOME,GAMEDATA
-VERSION='1.0.1';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
+VERSION='1.0.2';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
 ORIGINALS=('IRONCLAD','SILENT','DEFECT','REGENT','NECROBINDER')
 def point():
  g=store.game();foreign.MODS=(g/'mods') if g else HOME/'no-game';foreign.STORE=HOME/'mods'

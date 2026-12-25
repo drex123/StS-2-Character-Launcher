@@ -62,14 +62,14 @@ static class AllCharacters
 [HarmonyPatch(typeof(ProgressState), nameof(ProgressState.IsEpochRevealed))]
 static class AllModes
 {
-    static readonly HashSet<string> _modes = new()
+    public static readonly HashSet<string> Ids = new()
     {
         EpochModel.GetId<DailyRunEpoch>(), EpochModel.GetId<BlitzEpoch>(),
         EpochModel.GetId<CustomAndSeedsEpoch>(), EpochModel.GetId<DreadEpoch>(),
     };
     static void Postfix(string epochId, ref bool __result)
     {
-        if (Ticked.Modes && _modes.Contains(epochId)) __result = true;
+        if (Ticked.Modes && Ids.Contains(epochId)) __result = true;
     }
 }
 
@@ -142,6 +142,8 @@ static class AllContent
 
     static void Postfix(HashSet<string> ____unlockedEpochIds)
     {
+        // A co-op host lets a player in only if this list, sent on joining, has the mode.
+        if (Ticked.Modes) ____unlockedEpochIds.UnionWith(AllModes.Ids);
         if (!Ticked.Content && Showing == 0) return;
         // Characters have a tick of their own.
         var heroes = new HashSet<string>

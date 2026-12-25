@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>STS2-Launcher</AssemblyName>
     <RootNamespace>Sts2Launcher</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <Prefer32Bit>false</Prefer32Bit>
     <DebugType>none</DebugType>

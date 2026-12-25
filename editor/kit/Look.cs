@@ -188,7 +188,7 @@ static class SharedScenes
 [HarmonyPatch, HeroOnly]
 static class NoEpochs
 {
-    static IEnumerable<System.Reflection.MethodBase> TargetMethods() => new[] { "CheckFifteenElitesDefeatedEpoch", "CheckFifteenBossesDefeatedEpoch" }.Select(n => (System.Reflection.MethodBase)AccessTools.Method(typeof(ProgressSaveManager), n));
+    static IEnumerable<System.Reflection.MethodBase> TargetMethods() => new[] { "CheckFifteenElitesDefeatedEpoch", "CheckFifteenBossesDefeatedEpoch", "ObtainCharUnlockEpoch" }.Select(n => (System.Reflection.MethodBase)AccessTools.Method(typeof(ProgressSaveManager), n));
     static bool Prefix(Player localPlayer) => !Kit.Mine(localPlayer);
 }
 [HarmonyPatch(typeof(NCardLibrary), "OnSubmenuOpened"), HeroOnly]
