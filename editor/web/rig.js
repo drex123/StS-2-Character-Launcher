@@ -207,40 +207,8 @@ function clipTools(add,c){const i=el('input',{type:'text',value:c.label,ariaLabe
  add(el('div',{className:'btns'},btn('Видалити анімацію',()=>{if(!confirm('Видалити анімацію «'+c.label+'» разом з її ефектами? Це можна скасувати.'))return;mark();delete P.clips[clip];if(P.fx)delete P.fx[clip];setClip(clipsOf(form).find(n=>n.startsWith('idle')))},{disabled:/^idle_loop/.test(clip)})))}
 function ownFx(cb){const i=el('input',{type:'file',accept:'image/png,image/webp',onchange:async()=>{const f=i.files[0];if(!f)return;const r=await post('/image',f,'&sheet=1');if(!r)return;await tex('fx:own_'+r.name.replace(/\.png$/,''));cb(r.name);if(r.opaque)toast('Додано, але в малюнка немає прозорого тла.')}});i.click()}
 const HINT={fx:'Тягни кружечок ефекту, щоб змінити його місце. Смугу внизу тягни, щоб змінити початок. Пробіл: програти.',parts:'Тягни деталь. Кути: розмір, сторони: розтягнути, кружечок: повернути. Shift: рівно, Alt: від центра.',bones:'Тягни суглоб у точку, навколо якої має обертатися деталь. Shift: разом із дочірніми.',anim:'Вибери кістку й тягни: ключ поставиться сам. Пробіл: програти. Подвійний клац на доріжці: новий ключ.'};
-function activeVariant() {
-  return P.selectedVariant?.[form] || 'claude'
-}
-function initialForm() {
-  return DEF[activeVariant()]?.[form] ?? DEF.forms[form]
-}
-function chooseVariant(next) {
-  const current = activeVariant()
-  if (current === next) return
-  mark()
-  P.alternateForms ??= {}
-  P.selectedVariant ??= {}
-  const previous = P.forms[form]
-  P.selectedVariant[form] = next
-  // each form keeps its edits of every variant that is not shown
-  P.alternateForms[form + ':' + current] = previous
-  P.forms[form] = P.alternateForms[form + ':' + next] ?? clone(initialForm())
-  delete P.alternateForms[form + ':' + next]
-  part = bone = key = null
-  bend = 0
-  ui()
-}
-$('#variants').onclick = event => {
-  const next = event.target.dataset.variant
-  if (next) chooseVariant(next)
-}
-function ui(){
- $('#variants').style.display=sev()?'':'none';
- for(const button of $('#variants').children){
-   button.disabled = button.dataset.variant === 'ludo' && !DEF.ludo?.[form]
-   button.classList.toggle('on', button.dataset.variant === activeVariant())
-   button.setAttribute('aria-pressed', String(button.dataset.variant === activeVariant()))
- }
-for(const b of $('#forms').children)b.className=b.dataset.f===form?'on':'';for(const b of $('#modes').children){b.className=b.dataset.m===mode?'on':'';b.style.display=b.dataset.m==='fx'&&!own()||b.dataset.m==='bones'&&HERO.kind==='pieces'?'none':''}$('#restore').style.display=own()?'none':'';$('#save').style.display=$('#install').style.display=kit()?'none':'';later();$('#undo').disabled=!und.length;$('#redo').disabled=!red.length;$('#state').textContent=kit()?'':changed()?'Є незбережені зміни':'Збережено';$('#hint').textContent=mode==='anim'&&HERO.kind==='pieces'?'Вибери рух ліворуч. Пробіл: програти.':HINT[mode];$('#time').className=anim()?'show':'';left();right();view();if(anim()){play();tracks()}}
+const initialForm=()=>(sev()&&DEF.ludo?.[form])||DEF.forms[form];
+function ui(){for(const b of $('#forms').children)b.className=b.dataset.f===form?'on':'';for(const b of $('#modes').children){b.className=b.dataset.m===mode?'on':'';b.style.display=b.dataset.m==='fx'&&!own()||b.dataset.m==='bones'&&HERO.kind==='pieces'?'none':''}$('#restore').style.display=own()?'none':'';$('#save').style.display=$('#install').style.display=kit()?'none':'';later();$('#undo').disabled=!und.length;$('#redo').disabled=!red.length;$('#state').textContent=kit()?'':changed()?'Є незбережені зміни':'Збережено';$('#hint').textContent=mode==='anim'&&HERO.kind==='pieces'?'Вибери рух ліворуч. Пробіл: програти.':HINT[mode];$('#time').className=anim()?'show':'';left();right();view();if(anim()){play();tracks()}}
 $('#forms').onclick=e=>{const f=e.target.dataset.f;if(!f||f===form)return;form=f;part=bone=key=null;bend=0;const o=clip.replace(/_b$/,'')+(f==='b'?'_b':'');clip=P.clips[o]?.form===f?o:clipsOf(f).find(n=>n.startsWith('idle'))||clipsOf(f)[0];t=0;eff=-1;if(!X.scenes?.[f]?.[scene])scene='';ui();fit()};
 $('#modes').onclick=e=>{const m=e.target.dataset.m;if(!m)return;mode=m;bend=0;key=null;if(C().form!==form)clip=clipsOf(form).find(n=>n.startsWith('idle'))||clipsOf(form)[0];if(m==='fx'&&!trig(clip))clip=[form==='b'?'attack_b':'attack',...clipsOf(form)].find(n=>P.clips[n]?.form===form&&trig(n))||clip;if(anim())t=0;eff=-1;ui();fit()};
 $('#undo').onclick=()=>step(und,red);$('#redo').onclick=()=>step(red,und);$('#help').onclick=()=>dlgHelp.showModal();$('#save').onclick=()=>save();
@@ -255,5 +223,6 @@ $('#install').onclick=async()=>{if(!own()&&!HERO.asked){if(!confirm(`Зміни�
  const b=$('#install'),s=JSON.stringify(P);b.disabled=true;b.textContent='Збираю…';let d=s;try{if(!own())d=JSON.stringify({project:P,...(HERO.kind==='spine'?{skeleton:Spine.bake(P)}:{})});const r=await post('/install',d);if(r){saved=s;toast('Готово: мод у грі оновлено. Можна запускати гру.')}}catch(e){toast('Не вдалося зібрати зміни: '+e.message,true)}b.disabled=false;b.textContent='Вставити в гру';ui()};
 $('#restore').onclick=async()=>{if(!confirm(`Повернути в гру авторські файли мода «${HERO.name}»? Твої зміни в редакторі лишаться.`))return;if(await post('/restore',''))toast('У грі знову авторський вигляд героя.')};
 let last=0;function frame(n){const dt=Math.min(.1,(n-last)/1000);last=n;if(playing&&anim()){t+=dt*speed/C().dur;if(t>1){if(C().loop){t%=1;loops++}else if(t>Math.max(1+.45/C().dur,(own()&&showFx?fxEnd(P.fx?.[clip])+.3:0)/C().dur)){t=0;seed++;cue()}}now=t*C().dur;const s=t;t=Math.min(1,t);const f0=cur.f;draw();headPos();t=s;if(cur.f!==f0&&f0){bone=null;left();tracks()}}else draw();requestAnimationFrame(frame)}
-(async()=>{try{initGL()}catch(e){toast('Браузер не підтримує WebGL2: '+e.message,true);return}const rs=await fetch('/rig/data'+Q),d=await rs.json();if(!rs.ok){toast(d.error,true);$('#left').append(el('p',{textContent:d.error}));return}
- HERO=d.hero;if(kit())FXK.slash[0]='Слід удару';X=d.extra||{};P=d.project;DEF=d.default;form=Object.keys(P.forms)[0];$('#forms').replaceChildren(...Object.entries(P.forms).map(([f,G])=>el('button',{textContent:sev()?(f==='a'?'Людина':'Звір'):G.name,'data-f':f})));if($('#forms').children.length<2)$('#forms').style.display='none';clip=clipsOf(form).find(n=>n.startsWith('idle'))||clipsOf(form)[0];document.title='Редактор: '+HERO.name;if(HERO.kind==='spine')Spine.init(X);if(own())P.fx??=clone(DEF.fx||{});if(X.updated)toast('Автор оновив цей мод. Редактор узяв нові файли, а твої попередні зміни відклав у теку heroes.');delete P.codex;IMAGES=d.images;saved=JSON.stringify(P);const n=new Set(sev()?['ref_human.png','ref_beast.png']:[]);if(own())for(const[q,k]of Object.entries(FXK))if(q!=='image'&&(sev()||k[1]!=='death_puddle'))n.add('fx:'+k[1]);for(const L of Object.values(P.fx||{}))for(const e of L)if(e.k==='image')n.add('fx:own_'+e.img.replace(/\.png$/,''));if(sev()){for(const k of[...X.fire.images,'fire_ground.png'])n.add(k)}if(X.motion==='wolf'){n.add('fog');for(let i=0;i<4;i++)n.add(`fx_wolf${i}.png`)}for(const group of [P.forms,P.alternateForms,DEF.forms,DEF.codex,DEF.ludo])for(const variant of Object.values(group??{}))for(const p of variant?.parts??[])n.add(p.img);await Promise.all([...n].map(x=>tex(x).catch(()=>toast('Не відкрився малюнок '+x,true))));tell();ui();fit();requestAnimationFrame(frame)})();
+function failed(x){const o=$('#load');o.className='bad';o.lastChild.textContent='Не вдалося відкрити фігуру. '+x}
+(async()=>{try{initGL()}catch(e){failed('Відеокарта не підтримує потрібну графіку (WebGL2): '+e.message);return}const rs=await fetch('/rig/data'+Q),d=await rs.json();if(!rs.ok){failed(d.error);return}
+ HERO=d.hero;if(kit())FXK.slash[0]='Слід удару';X=d.extra||{};P=d.project;DEF=d.default;form=Object.keys(P.forms)[0];$('#forms').replaceChildren(...Object.entries(P.forms).map(([f,G])=>el('button',{textContent:sev()?(f==='a'?'Людина':'Звір'):G.name,'data-f':f})));if($('#forms').children.length<2)$('#forms').style.display='none';clip=clipsOf(form).find(n=>n.startsWith('idle'))||clipsOf(form)[0];document.title='Редактор: '+HERO.name;if(HERO.kind==='spine')Spine.init(X);if(own())P.fx??=clone(DEF.fx||{});if(X.updated)toast('Автор оновив цей мод. Редактор узяв нові файли, а твої попередні зміни відклав у теку heroes.');delete P.codex;if(sev()){const used=new Set([P.forms,DEF.ludo].flatMap(g=>Object.values(g||{}).flatMap(v=>v.parts.map(p=>p.img)))),old=new Set([P.alternateForms,DEF.forms,DEF.codex].flatMap(g=>Object.values(g||{}).flatMap(v=>v.parts.map(p=>p.img))));d.images=d.images.filter(i=>used.has(i.name||i)||!old.has(i.name||i));delete P.alternateForms;delete DEF.codex;if(DEF.ludo)DEF.forms={...DEF.forms,...DEF.ludo}}IMAGES=d.images;saved=JSON.stringify(P);const n=new Set(sev()?['ref_human.png','ref_beast.png']:[]);if(own())for(const[q,k]of Object.entries(FXK))if(q!=='image'&&(sev()||k[1]!=='death_puddle'))n.add('fx:'+k[1]);for(const L of Object.values(P.fx||{}))for(const e of L)if(e.k==='image')n.add('fx:own_'+e.img.replace(/\.png$/,''));if(sev()){for(const k of[...X.fire.images,'fire_ground.png'])n.add(k)}if(X.motion==='wolf'){n.add('fog');for(let i=0;i<4;i++)n.add(`fx_wolf${i}.png`)}for(const group of [P.forms,DEF.forms])for(const variant of Object.values(group??{}))for(const p of variant?.parts??[])n.add(p.img);await Promise.all([...n].map(x=>tex(x).catch(()=>toast('Не відкрився малюнок '+x,true))));tell();ui();fit();requestAnimationFrame(n=>{last=n;frame(n);document.body.classList.remove('load')})})().catch(e=>failed(e.message));

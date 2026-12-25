@@ -12,4 +12,6 @@ a=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onefile','--wind
 for d in('web','assets','kit'):a+=['--add-data',f'{D/d};{d}']
 a+=['--add-data',f'{D/"icon.ico"};.']
 for m in('tkinter','unittest','pydoc_data','PyQt5','PyQt6','PySide6','qtpy','gi','cefpython3','PIL.ImageTk','PIL._avif'):a+=['--exclude-module',m]
-subprocess.run(a+[str(W/'studio.py')],check=True,cwd=W);shutil.rmtree(W,ignore_errors=True);f=OUT/'STS2-HeroStudio.exe';print(V,round(f.stat().st_size/1e6,1),'MB')
+subprocess.run(a+[str(W/'studio.py')],check=True,cwd=W);shutil.rmtree(W,ignore_errors=True);f=OUT/'STS2-HeroStudio.exe'
+import json,hashlib;(OUT/'studio.json').write_text(json.dumps(dict(version=V,file=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size),indent=2)+'\n',encoding='utf8') # studios learn about the update from it
+print(V,round(f.stat().st_size/1e6,1),'MB')

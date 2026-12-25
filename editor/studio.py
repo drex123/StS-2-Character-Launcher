@@ -3,9 +3,9 @@ import json,sys,os,re,io,time,shutil,subprocess,threading,traceback,zipfile,http
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
-import store,mod,rig,art,text,foreign
+import store,mod,rig,art,text,foreign,update
 from store import HOME,GAMEDATA
-VERSION='1.0.0';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
+VERSION='1.0.1';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
 ORIGINALS=('IRONCLAD','SILENT','DEFECT','REGENT','NECROBINDER')
 def point():
  g=store.game();foreign.MODS=(g/'mods') if g else HOME/'no-game';foreign.STORE=HOME/'mods'
@@ -50,7 +50,7 @@ def installed(i):
  try:return json.loads(f.read_text(encoding='utf8')).get('version') if f and f.exists() else None
  except Exception:return None
 def state():
- g=store.game();G=GAMEDATA/'game.json';return dict(version=VERSION,game=str(g) if g else '',data=int(G.stat().st_mtime) if G.exists() else 0,job=dict(job),author=store.settings().get('author',''),projects=[dict(p,installed=installed(p['id'])) for p in store.projects()],others=others(),home=str(HOME),special=bool(old_editor()))
+ g=store.game();G=GAMEDATA/'game.json';return dict(version=VERSION,exe=bool(update.EXE),autoupdate=update.auto(),game=str(g) if g else '',data=int(G.stat().st_mtime) if G.exists() else 0,job=dict(job),author=store.settings().get('author',''),projects=[dict(p,installed=installed(p['id'])) for p in store.projects()],others=others(),home=str(HOME),special=bool(old_editor()))
 # ---------- Severyn on the author's computer: his own editor does the work, this one shows it ----------
 helper=dict(p=None,port=0)
 def old_editor():
@@ -169,11 +169,19 @@ class H(BaseHTTPRequestHandler):
     if shell['w']:shell['w'].restore();shell['w'].show()
     return self.out(200,dict(studio=VERSION))
    if p=='/api/unsaved':shell['unsaved']=bool(self.js().get('unsaved'));return self.out(200,{})
+   if p=='/api/update':
+    d=self.js()
+    if d.get('install') or d.get('check'):threading.Thread(target=update.check,args=(VERSION,True if d.get('install') else None),daemon=True).start();time.sleep(.2)
+    return self.out(200,update.now)
+   if p=='/api/restart':
+    assert update.now['state']=='ready','Оновлення ще не готове.';assert job['state']!='run','Студія зараз читає гру. Спробуй, коли закінчить.'
+    self.out(200,{});update.restart();shell['unsaved']=False;threading.Timer(.2,shell['w'].destroy).start();return
    if p=='/api/settings':
     d=self.js()
     if 'game' in d:
      g=d['game'].strip().strip('"');assert store.good(g),'У цій папці немає SlayTheSpire2.exe.';store.configure(game=g)
     if 'severyn' in d:store.configure(severyn=d['severyn'].strip().strip('"'))
+    if 'autoupdate' in d:store.configure(autoupdate=bool(d['autoupdate']))
     if 'author' in d:store.configure(author=d['author'].strip())
     return self.out(200,state())
   self.out(404,dict(error='Немає такої дії.'))
@@ -275,12 +283,14 @@ def window(url):
 def main():
  HOME.mkdir(parents=True,exist_ok=True)
  if sys.stderr is None:sys.stdout=sys.stderr=open(HOME/'studio.log','w',encoding='utf8',buffering=1)
+ if '--after' in sys.argv:update.wait_for(int(sys.argv[sys.argv.index('--after')+1]))
  s=serve()
  if not s:return
  url=f'http://127.0.0.1:{PORT}/'
  try:
   if '--server' in sys.argv:print(url,flush=True);s.serve_forever();return
   threading.Thread(target=s.serve_forever,daemon=True).start()
+  update.watch(VERSION)
   try:window(url)
   except Exception:
    traceback.print_exc();message('Не вдалося відкрити вікно. Студії потрібен Microsoft Edge WebView2 Runtime: у Windows 11 він уже є, а для Windows 10 його можна безкоштовно встановити з сайту Microsoft.')
