@@ -1,0 +1,6 @@
+kit/test/*.dll
+kit/Hooks.g.cs
+EditorData/
+build/
+dist/
+*.spec

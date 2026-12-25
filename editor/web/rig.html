@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Фігура й анімації</title><link rel="stylesheet" href="rig.css"></head><body><div id="app">
+<div id="top"><div class="grp" id="forms"></div><div class="grp" id="variants" aria-label="Збірка вибраної форми"><button data-variant="claude">Claude</button><button data-variant="codex">Codex</button><button data-variant="ludo">Ludo</button></div><div class="grp" id="modes"><button data-m="parts">Деталі</button><button data-m="bones">Скелет</button><button data-m="anim">Анімації</button><button data-m="fx">Ефекти</button></div>
+<button id="undo" title="Скасувати, Ctrl+Z" aria-label="Скасувати">↶</button><button id="redo" title="Повторити, Ctrl+Y" aria-label="Повторити">↷</button><span class="sp"></span><span id="state" class="dim"></span><button id="help">Підказка</button><button id="restore">Повернути авторське</button><button id="save" title="Ctrl+S">Зберегти</button><button id="install" class="main">Вставити в гру</button></div>
+<div id="left"></div><div id="mid"><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="view"></div><div id="hint"></div></div><div id="right"></div>
+<div id="time"><div id="play"></div><div id="tracks"></div></div></div><div id="toast" role="status"></div>
+<dialog id="dlgLib"><h2>Вибери малюнок</h2><div id="lib"></div><div class="btns"><button id="own" class="main">Додати свій PNG…</button><button onclick="dlgLib.close()">Закрити</button></div><input type="file" id="file" accept="image/png,image/webp" hidden></dialog>
+<dialog id="dlgClip"></dialog>
+<dialog id="dlgHelp"><h2>Як користуватися</h2><dl>
+<dt>Деталі</dt><dd>Вибери деталь на герої або в списку. Тягни її, щоб рухати. Кути змінюють розмір, сторони розтягують, кружечок угорі повертає. Стрілки зсувають на 1 піксель, із Shift на 10.</dd>
+<dt>Скелет</dt><dd>Тягни суглоби туди, де деталь має згинатися. Повзунок «Проба згину» показує результат.</dd>
+<dt>Анімації</dt><dd>Вибери анімацію або створи нову. Постав час на шкалі, вибери кістку й тягни її: ключ з’явиться сам. Ромбики можна тягати, Delete видаляє вибраний.</dd>
+<dt>Ефекти</dt><dd>Вибери анімацію та додай ефект. Кружечок на полотні задає місце, смуга внизу – початок, числа праворуч – решту. «Свій малюнок» показує твій PNG, зокрема покадровий.</dd>
+<dt>Полотно</dt><dd>Колесо наближає, права кнопка миші рухає вид, F показує всього героя, пробіл запускає анімацію.</dd></dl><div class="btns"><button class="main" onclick="dlgHelp.close()">Зрозуміло</button></div></dialog>
+<script src="fx.js"></script><script src="hero.js"></script><script src="rig.js"></script></body></html>

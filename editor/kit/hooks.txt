@@ -1,0 +1,40 @@
+    // ---- shared by powers and relics, see build.py ----
+    public override async Task AfterPlayerTurnStart(Ctx c, Player p) { if (p.Creature != ME) return; if (ME.CombatState.RoundNumber == 1) await Go("combatStart", c); await Go("turnStart", c); }
+    public override async Task AfterSideTurnStart(CombatSide side, IReadOnlyList<Creature> who, ICombatState s) { if (ME.Player == null && who.Contains(ME)) await Go("turnStart"); }
+    public override async Task BeforeSideTurnEnd(Ctx c, CombatSide side, IEnumerable<Creature> who) { if (who.Contains(ME)) await Go("turnEnd", c); }
+    public override async Task AfterCardPlayed(Ctx c, CardPlay play) { if (play.Card.Owner?.Creature == ME) await Go("cardPlayed", c, play.Target, play.Card); }
+    public override async Task AfterDamageReceived(Ctx c, Creature target, DamageResult r, ValueProp props, Creature dealer, CardModel card)
+    {
+        if (target != ME || !ME.IsAlive) return; bool hit = dealer != null && dealer != ME && props.IsPoweredAttack(); var foe = dealer == ME ? null : dealer;
+        if (hit) await Go("attacked", c, foe, null, r.UnblockedDamage); if (r.UnblockedDamage > 0) await Go("hpLost", c, foe, null, r.UnblockedDamage);
+    }
+    public override async Task AfterDamageGiven(Ctx c, Creature dealer, DamageResult r, ValueProp props, Creature target, CardModel card) { if (dealer == ME && target != ME && props.IsPoweredAttack()) await Go("dealt", c, target, card, r.UnblockedDamage); }
+    public override async Task AfterDeath(Ctx c, Creature who, CardModel src, bool prevented, float len) { if (!prevented && who.Side != ME.Side) await Go("kill", c); }
+    public override async Task AfterBlockGained(Creature who, decimal n, ValueProp props, CardModel card) { if (who == ME && n > 0) await Go("blockGained", null, null, null, (int)n); }
+    public override async Task AfterCardDrawn(Ctx c, CardModel card, bool hand) { if (card.Owner?.Creature == ME) await Go("draw", c, null, card); }
+    public override async Task AfterCardExhausted(Ctx c, CardModel card, bool ethereal) { if (card.Owner?.Creature == ME) await Go("exhaust", c, null, card); }
+    public override async Task AfterCardDiscarded(Ctx c, CardModel card) { if (card.Owner?.Creature == ME) await Go("discard", c, null, card); }
+    public override async Task AfterShuffle(Ctx c, Player p) { if (p.Creature == ME) await Go("shuffle", c); }
+    public override async Task AfterPotionUsed(PotionModel potion, Creature target) { if (potion.Owner?.Creature == ME) await Go("potion"); }
+    public override async Task AfterStarsGained(int n, Player p) { if (p.Creature == ME) await Go("starsGained", null, null, null, n); }
+    public override async Task AfterStarsSpent(int n, Player p) { if (p.Creature == ME) await Go("starsSpent", null, null, null, n); }
+    public override async Task AfterPowerAmountChanged(Ctx c, PowerModel power, decimal n, Creature giver, CardModel card) { if (giver == ME && n > 0 && power.Owner != null && power.Owner != ME) await Go("powerGiven", c, power.Owner, null, (int)n, power.Id.Entry); else if (power.Owner == ME && n > 0 && power != (AbstractModel)this) await Go("powerGot", c, null, null, (int)n, power.Id.Entry); }
+    decimal Mod(string what, bool mul, CardModel card = null, string power = null, Creature target = null) => ME == null ? mul ? 1 : 0 : Fire.Mod(this, D, what, mul, ME, AMOUNT, card, power, target);
+    decimal Dmg(bool mul, Creature target, ValueProp props, Creature dealer, CardModel card)
+    {
+        decimal o = mul ? 1 : 0; if (!props.IsPoweredAttack()) return o;
+        if (dealer != null && dealer == ME) o = Mod("damage", mul, card, null, target); if (target != null && target == ME && dealer != ME) { var x = Mod("hurt", mul, null, null, dealer); o = mul ? o * x : o + x; }
+        return o;
+    }
+    public override decimal ModifyDamageAdditive(Creature target, decimal n, ValueProp props, Creature dealer, CardModel card, CardPlay play) => Dmg(false, target, props, dealer, card);
+    public override decimal ModifyDamageMultiplicative(Creature target, decimal n, ValueProp props, Creature dealer, CardModel card, CardPlay play) => Dmg(true, target, props, dealer, card);
+    public override decimal ModifyBlockAdditive(Creature target, decimal n, ValueProp props, CardModel card, CardPlay play) => target == ME && props.HasFlag(ValueProp.Move) && !props.HasFlag(ValueProp.Unpowered) ? Mod("block", false) : 0;
+    public override decimal ModifyBlockMultiplicative(Creature target, decimal n, ValueProp props, CardModel card, CardPlay play) => target == ME && props.HasFlag(ValueProp.Move) && !props.HasFlag(ValueProp.Unpowered) ? Mod("block", true) : 1;
+    public override decimal ModifyMaxEnergy(Player p, decimal n) => p.Creature == ME ? n + Mod("energy", false) : n;
+    public override decimal ModifyHandDraw(Player p, decimal n) => p.Creature == ME ? n + Mod("handDraw", false) : n;
+    public override decimal ModifyPowerAmountGivenAdditive(PowerModel power, Creature giver, decimal n, Creature target, CardModel card) => giver == ME && n > 0 && target != ME ? Mod("give", false, null, power.Id.Entry) : 0;
+    public override bool TryModifyEnergyCostInCombat(CardModel card, decimal cost, out decimal now)
+    {
+        now = cost; if (cost < 0 || !card.IsMutable || card.Owner?.Creature != ME) return false; now = Math.Max(0, cost + Mod("cost", false, card)); return now != cost;
+    }
+    public override bool ShouldClearBlock(Creature who) => who != ME || !Fire.Flag(D, "keepBlock");
