@@ -334,6 +334,7 @@ namespace Sts2Launcher
                 if (!File.Exists(Path.Combine(fresh, h.id + ".json"))) throw new Oops($"В архіві персонажа «{h.name}» немає файла {h.id}.json.");
                 Ready();
                 var old = Installed().FirstOrDefault(m => m.Id == h.id); string keep = null;
+                if (old != null && CarryLook(old.Dir, fresh)) Files.Log("kept the player's interface of " + h.id); // before anything is moved: an error leaves the old version whole
                 if (old != null)
                 {   // the previous version stays in mods_off/.previous
                     keep = Path.Combine(Off, ".previous", h.id); Directory.CreateDirectory(Path.GetDirectoryName(keep));
@@ -345,6 +346,22 @@ namespace Sts2Launcher
                 Files.Log($"installed {h.id} {h.version} from {h.From}" + (old != null ? " over " + old.Version : ""));
             }
             finally { try { Directory.Delete(temp, true); } catch (Exception e) { Files.Log("temp: " + e.Message); } }
+        }
+        /// <summary>The player's own look of the counters. The Hero Studio puts it beside the mod: interface.hud and interface\*.png.</summary>
+        public static List<string> LookFiles(string dir)
+        {
+            var hud = Path.Combine(dir, "interface.hud"); var pics = Path.Combine(dir, "interface"); var list = new List<string>();
+            if (!File.Exists(hud)) return list;
+            list.Add("interface.hud");
+            if (Directory.Exists(pics)) list.AddRange(Directory.GetFiles(pics, "*.png").Select(Path.GetFileName).Where(n => Regex.IsMatch(n, @"^[a-z0-9]+\.png$")).Select(n => Path.Combine("interface", n)));
+            return list;
+        }
+        /// <summary>Copies that look into another folder of the same mod. A look that came with the mod itself wins.</summary>
+        public static bool CarryLook(string from, string to)
+        {
+            var files = LookFiles(from); if (files.Count == 0 || File.Exists(Path.Combine(to, "interface.hud"))) return false;
+            foreach (var n in files) { var t = Path.Combine(to, n); Directory.CreateDirectory(Path.GetDirectoryName(t)); File.Copy(Path.Combine(from, n), t, true); }
+            return true;
         }
         public static void Unzip(string zip, string to)
         {
@@ -358,10 +375,15 @@ namespace Sts2Launcher
                     Directory.CreateDirectory(Path.GetDirectoryName(path)); e.ExtractToFile(path);
                 }
         }
-        /// <summary>Removes the files of a character that can be downloaded again.</summary>
+        /// <summary>Removes the files of a character that can be downloaded again. The player's own look cannot: a copy goes to mods_off\.previous\(id)-interface.</summary>
         public void Remove(Hero h)
         {
-            Ready(); foreach (var m in Installed().Where(m => m.Id == h.id)) { Directory.Delete(m.Dir, true); Files.Log("removed " + m.Id); }
+            Ready(); foreach (var m in Installed().Where(m => m.Id == h.id))
+            {
+                var spare = Path.Combine(Off, ".previous", m.Id + "-interface");
+                if (LookFiles(m.Dir).Count > 0) { if (Directory.Exists(spare)) Directory.Delete(spare, true); CarryLook(m.Dir, spare); }
+                Directory.Delete(m.Dir, true); Files.Log("removed " + m.Id);
+            }
             Set.From.Remove(h.id);
         }
 
