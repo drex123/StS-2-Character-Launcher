@@ -27,6 +27,31 @@
       }
     },
     {
+      "id": "Kotlyar",
+      "name": "Котляр",
+      "version": "0.4.0",
+      "author": "Kotlyar mod project",
+      "description": "Порожні лати з паровою машиною на спині й гарматою під рукою. Тиск посилює кожен удар, Набої потрібні для пострілів. 86 карт, 9 реліквій, 3 зілля.",
+      "image": "characters/Kotlyar/preview.png",
+      "character_id": "KOTLYAR",
+      "min_game_version": "0.115.0",
+      "sha256": "bb636957faa6651afed2318fb3eed59a3f3377cbebc22d68fb6fc35bc176d70a",
+      "size": 50310232,
+      "parts": [
+        "characters/Kotlyar/Kotlyar-0.4.0.zip.001",
+        "characters/Kotlyar/Kotlyar-0.4.0.zip.002"
+      ],
+      "replaces": [],
+      "gallery": {
+        "data": "characters/Kotlyar/gallery.zip",
+        "data_sha256": "2d0e2543d2fc7968972dab6f0159a467a298f93c695b14e93de5286a59a0dab4",
+        "motion": "characters/Kotlyar/motion.zip",
+        "motion_sha256": "c8cfb461fe7490198b498808731a6e36e924a6c913bce4dddaa1ddcc9fb0656b",
+        "data_size": 3066616,
+        "motion_size": 17002835
+      }
+    },
+    {
       "id": "Severyn",
       "name": "Северин",
       "version": "0.8.20",
