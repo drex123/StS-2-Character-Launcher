@@ -3,7 +3,7 @@ python translation/build.py <folder or zip> --version 1.5.0 [--game "<game folde
 
 The folder or zip holds flat tables {"KEY": "text"} named like the game's own: cards.json, relics.json... at any depth.
 Only the changed files or keys may be given: the rest is taken from the present translation/ukrainian.zip.
-A folder mods/<Id>/ inside is added to the "Заміна" way (for example a font for it). LICENSE.txt or LICENSE.md is taken too.
+Our font mod (launcher/ukrainian-mod, build it first) goes with the "Заміна" way; a mod UkrainianType in the source, which does the same, is left out. LICENSE.txt is translation/LICENSE.txt.
 Errors stop the work; warnings do not. --check only looks. --draft writes somewhere else than the repository.
 The English texts are read from the installed game for comparison and are not stored."""
 import sys,json,re,io,zipfile,hashlib,argparse,collections
@@ -95,7 +95,9 @@ def main():
  T,M,L,bad=split(files(a.source));B=split(files(old))[:3] if old.exists() else ({},{},None)
  given=sum(map(len,T.values()));changed=sum(B[0].get(t,{}).get(k)!=v for t in T for k,v in T[t].items())
  for t in B[0]:T[t]={**B[0][t],**T.get(t,{})}
- M=M or B[1];L=L or B[2];E=game(a.game,'eng');err,warn,miss=check(T,E,[game(a.game,l) for l in('rus','pol')]);err=bad+err
+ M={n:x for n,x in M.items() if not n.startswith('UkrainianType/')};L=(HERE/'LICENSE.txt').read_bytes();font=REPO/'launcher/ukrainian-mod'
+ for n,p in(('.dll',font/'bin/UkrainianFont.dll'),('.json',font/'UkrainianFont.json')):M['UkrainianFont/UkrainianFont'+n]=p.read_bytes()
+ M['UkrainianFont/LICENSE.txt']=(font/'fonts/LICENSE.txt').read_bytes();E=game(a.game,'eng');err,warn,miss=check(T,E,[game(a.game,l) for l in('rus','pol')]);err=bad+err
  g=json.loads((Path(a.game)/'release_info.json').read_text(encoding='utf8'))['version'].lstrip('v');total=sum(map(len,E.values()))
  for name,l in(('ПОМИЛКИ',err),('Попередження',warn),('Немає перекладу (буде англійською або російською)',miss)):
   print(f'{name}: {len(l)}');[print('  '+x) for x in l[:200]]

@@ -1,0 +1,13 @@
+Український переклад Slay the Spire 2
+
+Основа: переклад mikroarhitektura
+https://github.com/mikroarhitektura/sts2-ukrainian-localization
+https://steamcommunity.com/sharedfiles/filedetails/?id=3748756284
+Copyright (c) 2026 mikroarhitektura
+Ліцензія: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/deed.uk
+
+Зміни: частину текстів виправлено й переписано. Змінений переклад поширюється за тією самою ліцензією.
+
+Based on the Ukrainian translation by mikroarhitektura, licensed under CC BY 4.0. Changes were made: part of the texts was corrected and rewritten.
+
+Slay the Spire 2, її назви й графіка належать Mega Crit. Це неофіційний фанатський переклад, не пов'язаний з Mega Crit.

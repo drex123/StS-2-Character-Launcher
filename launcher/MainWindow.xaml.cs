@@ -29,14 +29,14 @@ namespace Sts2Launcher
         };
         static readonly string[][] UaWays =
         {
-            new[] { Ukrainian.Mod, "Мод", "Окрема мова «Українська» в налаштуваннях гри. Лише для запуску з модами" },
-            new[] { Ukrainian.Replace, "Заміна", "Українська замість російської. Для запуску з модами й без них" },
+            new[] { Ukrainian.Mod, "Мод", "Для запуску з модами" },
+            new[] { Ukrainian.Replace, "Заміна", "Для запуску з модами й без них" },
         };
         async Task TurnUkrainian(string way, bool on) => await Work(() => L.Ukr.Turn(way, on, Say), "Український переклад: " + (way == Ukrainian.Mod ? "мод" : "заміну") + (on ? " увімкнено" : " вимкнено"));
         void DrawUkrainian()
         {
             foreach (CheckBox c in UaList.Children) c.IsChecked = L.Ukr.Has((string)c.Tag);
-            UaLine.Text = L.Ukr.State(); UaVersion.Text = L.Ukr.Versions(); var n = L.Ukr.News; UaVersion.ToolTip = n == null || n.author == "" ? null : "Переклад: " + n.author + "\n" + n.link;
+            UaLine.Text = L.Ukr.State(); UaLine.Visibility = UaLine.Text == "" ? Visibility.Collapsed : Visibility.Visible;
         }
         static readonly string[][] DriverList = { new[] { "", "Як у грі" }, new[] { "vulkan", "Vulkan" }, new[] { "d3d12", "DirectX 12" }, new[] { "opengl3", "OpenGL" } };
         readonly Launcher L = new Launcher(); readonly string[] _args; bool _busy; string _note = ""; DateTime _checked;
@@ -276,7 +276,7 @@ namespace Sts2Launcher
             }
             ApplySearch();
             if (L.Shelves.Count == 0 && !_busy) Authors.Children.Add(Small("Не вказано жодного репозиторію. Додай його в налаштуваннях."));
-            foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && m.Id != Ukrainian.ModId && L.Heroes.All(h => h.id != m.Id && L.Former(h)?.Id != m.Id)))
+            foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && !Ukrainian.Own(m.Id) && L.Heroes.All(h => h.id != m.Id && L.Former(h)?.Id != m.Id)))
             {
                 var c = new CheckBox { Content = Stack(Line(m.Name + "  " + m.Version, 14.5)), IsChecked = L.Wanted(m.Id, m.On), Margin = new Thickness(0, 4, 0, 4) }; AutomationProperties.SetName(c, m.Name);
                 c.Turned(() => { L.Set.Mods[m.Id] = c.IsChecked == true; L.Save(); Summary(); }); Others.Children.Add(c);

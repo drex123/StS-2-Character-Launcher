@@ -22,6 +22,7 @@
     <EmbeddedResource Include="gallery-mod\LauncherGallery.json" LogicalName="LauncherGallery.json" />
     <EmbeddedResource Include="ukrainian-mod\bin\UkrainianLanguage.dll" LogicalName="UkrainianLanguage.dll" />
     <EmbeddedResource Include="ukrainian-mod\UkrainianLanguage.json" LogicalName="UkrainianLanguage.json" />
+    <EmbeddedResource Include="ukrainian-mod\fonts\LICENSE.txt" LogicalName="RobotoSlab-LICENSE.txt" />
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />

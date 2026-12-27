@@ -19,7 +19,7 @@ namespace Sts2Launcher
     /// <summary>The Ukrainian translation. Two ways, separate or together: a mod with a language of its own (only in the game with mods), and texts in place of the Russian ones (always).</summary>
     public class Ukrainian
     {
-        public const string ModId = "UkrainianLanguage", Mod = "mod", Replace = "replace";
+        public const string ModId = "UkrainianLanguage", Mod = "mod", Replace = "replace", HandFont = "UkrainianType";
         const string MarkFile = "launcher-ukrainian.txt", List = "translation.json", Dll = ModId + ".dll", Manifest = ModId + ".json";
         readonly Launcher L; public UaRelease News;
         public Ukrainian(Launcher l) { L = l; }
@@ -32,6 +32,8 @@ namespace Sts2Launcher
 
         // ---------- what is there now ----------
         /// <summary>Always read from the files, not from the settings: the player may have changed them by hand or with another copy of the launcher.</summary>
+        /// <summary>Switched only by the two switches, so never shown among the other mods.</summary>
+        public static bool Own(string id) => Same(id, ModId) || Same(id, "UkrainianFont");
         public bool HasMod => File.Exists(Path.Combine(ModDir, Dll));
         public bool HasReplace => Ours || LooksUkrainian(Rus);
         public bool Has(string way) => way == Mod ? HasMod : HasReplace;
@@ -48,21 +50,14 @@ namespace Sts2Launcher
         void Remember(UaMemory m) { Directory.CreateDirectory(L.UserData); var t = MemoryFile + ".new"; File.WriteAllText(t, Json.Write(m)); if (File.Exists(MemoryFile)) File.Replace(t, MemoryFile, null); else File.Move(t, MemoryFile); }
         public bool Broken => Memory.todo != null;
 
-        /// <summary>For the main screen: what the next start will show, then what to know about the files.</summary>
+        /// <summary>For the main screen: empty while everything is as it should be.</summary>
         public string State()
         {
             if (Broken) return "Минуле встановлення не завершилося. Лаунчер закінчить його, коли гру буде закрито.";
-            bool mod = HasMod, replace = HasReplace; if (!mod && !replace) return News == null ? "Вимкнено." : $"Вимкнено. Є переклад {News.version}.";
-            var now = Language(); var m = Memory; string s;
-            if (!Free(now, m)) s = $"У грі вибрано мову «{Name(now)}», лаунчер її не змінює. Щоб повернути українську, вибери її в грі або перемкни тут.";
-            else s = "З модами: українська " + (mod ? "(мод)" : "(заміна)") + ". Без модів: " + (replace ? "українська (заміна)." : Name(Want(true, m)) + ".");
-            var marks = new[] { mod ? Mark(Mod) : null, replace ? Mark(Replace) : null }; var game = L.GameVersion();
-            if (replace && !Ours) s += " Заміну зроблено вручну, лаунчер її не оновлює."; if (mod && marks[0] == null) s += " Мод пошкоджено: вимкни й увімкни його.";
-            var old = marks.FirstOrDefault(x => x != null && game != "" && x.game != "" && Files.Compare(game, x.game) != 0);
-            if (old != null) s += $" Переклад зроблено для гри {old.game}, а в тебе {game}: частина текстів може бути не українською або застарілою.";
-            return s;
+            if (HasMod && Mark(Mod) == null) return "«Мод» пошкоджено: вимкни й увімкни його.";
+            var game = L.GameVersion(); var old = new[] { Mark(Mod), Mark(Replace) }.FirstOrDefault(x => x != null && game != "" && x.game != "" && Files.Compare(game, x.game) != 0);
+            return old == null ? "" : $"Переклад зроблено для гри {old.game}, а в тебе {game}: частина текстів може бути не українською.";
         }
-        public string Versions() { var v = new[] { Mark(Mod), Mark(Replace) }.Where(m => m != null).Select(m => m.version).Distinct().ToList(); return v.Count == 0 ? "" : "Версія " + string.Join(" і ", v) + (News != null && v.Any(x => Files.Compare(News.version, x) > 0) ? $", є {News.version}" : ""); }
 
         // ---------- texts from the repository ----------
         /// <summary>Never throws: without a network the last downloaded translation still works.</summary>
@@ -126,6 +121,7 @@ namespace Sts2Launcher
                 var moves = new List<string[]>(); var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
                 if (mod != null && Directory.Exists(ModDir)) moves.Add(new[] { ModDir, Path.Combine(temp, "old-mod") });
                 if (replace != null) foreach (var id in mark?.mods ?? new List<string>()) if (Files.GoodId(id) && Directory.Exists(Path.Combine(L.Mods, id))) moves.Add(new[] { Path.Combine(L.Mods, id), Path.Combine(temp, "old-" + id) });
+                if (replace != null && Directory.Exists(Path.Combine(L.Mods, HandFont)) && moves.All(m => m[0] != Path.Combine(L.Mods, HandFont))) moves.Add(new[] { Path.Combine(L.Mods, HandFont), Path.Combine(temp, "old-" + HandFont) }); // it does the same as our font mod; a copy stays in Previous
                 bool away = false;
                 if (replace == null) { }
                 else if (ours) { moves.Add(new[] { Rus, Path.Combine(userTemp, "old") }); away = true; }
@@ -134,7 +130,7 @@ namespace Sts2Launcher
                 var new_ = new UaMark { version = p?.R.version, game = p?.R.game };
                 if (mod == true)
                 {
-                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); License(p, d);
+                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); Launcher.Embedded("RobotoSlab-LICENSE.txt", d); License(p, d);
                     File.WriteAllText(Path.Combine(d, "texts.ua"), Json.Write(p.Texts)); File.WriteAllText(Path.Combine(d, MarkFile), Json.Write(new_)); moves.Add(new[] { d, ModDir });
                 }
                 if (replace == true)
@@ -198,7 +194,5 @@ namespace Sts2Launcher
             if (Broken || !HasMod && !HasReplace) return; var m = Memory; var now = Language(); if (!Free(now, m)) return;
             var want = Want(clean, m); if (want != now) Speak(want); if (m.wrote != want) { m.wrote = want; Remember(m); }
         }
-        static readonly Dictionary<string, string> Names = new Dictionary<string, string> { { "eng", "English" }, { "ara", "العربية" }, { "zhs", "中文" }, { "zht", "繁體中文" }, { "deu", "Deutsch" }, { "esp", "Español (Latinoamérica)" }, { "fra", "Français" }, { "ind", "Bahasa Indonesia" }, { "ita", "Italiano" }, { "jpn", "日本語" }, { "kor", "한국어" }, { "pol", "Polski" }, { "ptb", "Português Brasileiro" }, { "rus", "Русский" }, { "spa", "Español (Castellano)" }, { "tha", "ไทย" }, { "tur", "Türkçe" }, { "ukr", "Українська" } };
-        static string Name(string code) => code != null && Names.TryGetValue(code, out var n) ? n : code;
     }
 }

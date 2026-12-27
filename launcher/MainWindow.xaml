@@ -33,10 +33,7 @@
               <TextBlock x:Name="EmptySearch" Style="{StaticResource Small}" Text="Нічого не знайдено. Спробуй інше ім'я." Visibility="Collapsed" Margin="0,20"/>
               <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="20,14,20,15" Margin="0,0,0,24">
                 <StackPanel>
-                  <DockPanel Margin="0,0,0,10">
-                    <TextBlock x:Name="UaVersion" DockPanel.Dock="Right" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="14,0,0,0"/>
-                    <TextBlock Style="{StaticResource H}" FontSize="18" Margin="0" Text="Український переклад"/>
-                  </DockPanel>
+                  <TextBlock Style="{StaticResource H}" FontSize="18" Margin="0,0,0,10" Text="Український переклад"/>
                   <UniformGrid x:Name="UaList" Columns="2"/>
                   <TextBlock x:Name="UaLine" Style="{StaticResource Small}" Margin="0,11,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>
@@ -78,6 +75,7 @@
             <TextBlock Style="{StaticResource H}" Text="Лаунчер"/>
             <CheckBox x:Name="SelfBox" Content="Автооновлення лаунчера (під час його запуску)" Margin="0,0,0,8"/>
             <TextBlock x:Name="SelfLine" Style="{StaticResource Small}"/>
+            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Roboto Slab (Apache 2.0)"/>
           </StackPanel>
         </ScrollViewer>
         <Grid x:Name="HeroHost" Visibility="Collapsed"/>

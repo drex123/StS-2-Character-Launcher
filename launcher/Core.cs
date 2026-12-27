@@ -316,7 +316,7 @@ namespace Sts2Launcher
             if (c.format > 1) throw new Oops("Репозиторій потребує новішої версії лаунчера.");
             c.characters = c.characters.Where(h => h != null && Files.GoodId(h.id) && h.parts != null && h.parts.Count > 0 && h.parts.All(Files.GoodPath) && (string.IsNullOrEmpty(h.image) || Files.GoodPath(h.image))).ToList();
             // the launcher's own mods cannot come from outside
-            c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock) && !Same(h.id, Ukrainian.ModId)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
+            c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock) && !Ukrainian.Own(h.id)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
             foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.From = repo; var g = h.gallery; if (g != null && (!Files.GoodPath(g.data) || g.data_sha256 == null || !Regex.IsMatch(g.data_sha256, "^[0-9a-fA-F]{64}$") || !string.IsNullOrEmpty(g.motion) && !Files.GoodPath(g.motion))) h.gallery = null; else if (g != null) g.motion = g.motion ?? ""; }
             return c;
         }
@@ -446,7 +446,7 @@ namespace Sts2Launcher
                 if (Installed().Any(x => x.Id == h.id)) Retire(h, old); else Set.Mods[old.Id] = true;
             }
             say("Готую моди", 1);
-            foreach (var m in Installed().Where(m => m.Id != OptionsMod && m.Id != Ukrainian.ModId)) Turn(m, Wanted(m.Id, m.On));
+            foreach (var m in Installed().Where(m => m.Id != OptionsMod && !Ukrainian.Own(m.Id))) Turn(m, Wanted(m.Id, m.On));
             WriteOptions();
         }
         public static void Embedded(string name, string dir) { using (var from = typeof(Launcher).Assembly.GetManifestResourceStream(name)) using (var to = File.Create(Path.Combine(dir, name))) from.CopyTo(to); }
