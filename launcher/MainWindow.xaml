@@ -39,6 +39,10 @@
 
         <ScrollViewer x:Name="OptionsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
           <StackPanel Margin="38,18,28,24" MaxWidth="820">
+            <TextBlock Style="{StaticResource H}" FontSize="26" Margin="0,0,0,4" Text="Український переклад"/>
+            <TextBlock x:Name="UaLine" Style="{StaticResource Small}" Margin="0,0,0,18" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="UaList" Margin="0,0,0,6"/>
+            <TextBlock x:Name="UaAuthor" Style="{StaticResource Small}" Margin="0,0,0,30" TextWrapping="Wrap"/>
             <TextBlock Style="{StaticResource H}" FontSize="26" Margin="0,0,0,4" Text="Що відкрити в грі з модами"/>
             <TextBlock Style="{StaticResource Small}" Margin="0,0,0,18" Text="Збережений прогрес не змінюється. У кооперативі в усіх мають бути однакові параметри."/>
             <StackPanel x:Name="OptionList"/>

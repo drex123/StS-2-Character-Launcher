@@ -160,6 +160,7 @@ namespace Sts2Launcher
         public const string AppId = "2868840", OptionsMod = "LauncherOptions", OldUnlock = "SeverynUnlockAllCharacters";
         public Settings Set = new Settings();
         public List<Shelf> Shelves = new List<Shelf>();
+        public readonly Ukrainian Ukr;
         /// <summary>Every character once. When two authors use the same mod id, the installed one counts, else the first in the list.</summary>
         public List<Hero> Heroes => Shelves.SelectMany(s => s.Heroes).Where(Mine).ToList();
         public bool Mine(Hero h) => Rival(h) == null;
@@ -176,11 +177,13 @@ namespace Sts2Launcher
         public string Mods => Path.Combine(Set.Game, "mods");
         public string Off => Path.Combine(Set.Game, "mods_off");
         public string Backups => Path.Combine(Files.Data, "backups");
-        public string UserData => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SlayTheSpire2");
+        /// <summary>The game's data folder: the one that holds the saves when their place is set by hand.</summary>
+        public string UserData => Set.Saves != "" ? Path.GetDirectoryName(Set.Saves.TrimEnd('\\', '/')) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SlayTheSpire2");
         public string Saves => Set.Saves != "" ? Set.Saves : Path.Combine(UserData, "steam");
 
         public Launcher()
         {
+            Ukr = new Ukrainian(this);
             try { Directory.CreateDirectory(Files.Data); File.WriteAllText(Path.Combine(Files.Data, "write.test"), ""); File.Delete(Path.Combine(Files.Data, "write.test")); }
             catch { Files.Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "STS2-Launcher"); Directory.CreateDirectory(Files.Data); }
             try { if (File.Exists(SetFile)) Set = Json.Read<Settings>(File.ReadAllText(SetFile)) ?? new Settings(); }
@@ -313,7 +316,7 @@ namespace Sts2Launcher
             if (c.format > 1) throw new Oops("Репозиторій потребує новішої версії лаунчера.");
             c.characters = c.characters.Where(h => h != null && Files.GoodId(h.id) && h.parts != null && h.parts.Count > 0 && h.parts.All(Files.GoodPath) && (string.IsNullOrEmpty(h.image) || Files.GoodPath(h.image))).ToList();
             // the launcher's own mods cannot come from outside
-            c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
+            c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock) && !Same(h.id, Ukrainian.ModId)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
             foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.From = repo; var g = h.gallery; if (g != null && (!Files.GoodPath(g.data) || g.data_sha256 == null || !Regex.IsMatch(g.data_sha256, "^[0-9a-fA-F]{64}$") || !string.IsNullOrEmpty(g.motion) && !Files.GoodPath(g.motion))) h.gallery = null; else if (g != null) g.motion = g.motion ?? ""; }
             return c;
         }
@@ -443,7 +446,7 @@ namespace Sts2Launcher
                 if (Installed().Any(x => x.Id == h.id)) Retire(h, old); else Set.Mods[old.Id] = true;
             }
             say("Готую моди", 1);
-            foreach (var m in Installed().Where(m => m.Id != OptionsMod)) Turn(m, Wanted(m.Id, m.On));
+            foreach (var m in Installed().Where(m => m.Id != OptionsMod && m.Id != Ukrainian.ModId)) Turn(m, Wanted(m.Id, m.On));
             WriteOptions();
         }
         public static void Embedded(string name, string dir) { using (var from = typeof(Launcher).Assembly.GetManifestResourceStream(name)) using (var to = File.Create(Path.Combine(dir, name))) from.CopyTo(to); }
@@ -468,7 +471,7 @@ namespace Sts2Launcher
         public string Arguments(bool clean) => ((clean ? "--nomods " : "") + (Set.Driver != "" ? "--rendering-driver " + Set.Driver : "")).Trim();
         public void Start(bool clean)
         {
-            Ready(); var args = Arguments(clean); var steam = SteamDir(); Files.Log("start " + (clean ? "clean " : "modded ") + args);
+            Ready(); try { Ukr.Starting(clean); } catch (Exception e) { Files.Log("language: " + e.Message); } var args = Arguments(clean); var steam = SteamDir(); Files.Log("start " + (clean ? "clean " : "modded ") + args);
             if (steam != null) { Process.Start(new ProcessStartInfo(Path.Combine(steam, "steam.exe"), ("-applaunch " + AppId + " " + args).Trim()) { UseShellExecute = false }); return; }
             var p = new ProcessStartInfo(Path.Combine(Set.Game, "SlayTheSpire2.exe"), args) { UseShellExecute = false, WorkingDirectory = Set.Game };
             p.EnvironmentVariables["SteamAppId"] = AppId; Process.Start(p);

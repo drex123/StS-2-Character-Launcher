@@ -27,6 +27,21 @@ namespace Sts2Launcher
             new[] { "compendium", "Увесь компендіум", "Показує всі карти, реліквії та зілля без «невідомо»" },
             new[] { "skiplogo", "Пропускати заставку", "Гра відкриває меню швидше" },
         };
+        static readonly string[][] UaWays =
+        {
+            new[] { Ukrainian.Off, "Вимкнено", "Гра лишається такою, як її зробили автори" },
+            new[] { Ukrainian.Mod, "Мод", "Додає окрему мову «Українська» в налаштування гри. Решта мов не змінюється. У чистій грі не працює" },
+            new[] { Ukrainian.Replace, "Заміна", "Українські тексти замість російських: у налаштуваннях гри має бути вибрано «Русский». Працює і в чистій грі" },
+        };
+        async Task PickUkrainian(string way)
+        {
+            await Work(() => L.Ukr.Choose(way, Say), way == Ukrainian.Off ? "Український переклад вимкнено" : way == Ukrainian.Mod ? "Готово: у грі ввімкнено мову «Українська»" : "Готово: українські тексти замінили російські");
+        }
+        void DrawUkrainian()
+        {
+            var way = L.Ukr.Way; foreach (RadioButton r in UaList.Children) r.IsChecked = (string)r.Tag == way && !L.Ukr.Broken;
+            UaLine.Text = L.Ukr.State(); var n = L.Ukr.News; UaAuthor.Text = n == null || n.author == "" ? "" : "Переклад: " + n.author; UaAuthor.ToolTip = n?.link;
+        }
         static readonly string[][] DriverList = { new[] { "", "Як у грі" }, new[] { "vulkan", "Vulkan" }, new[] { "d3d12", "DirectX 12" }, new[] { "opengl3", "OpenGL" } };
         readonly Launcher L = new Launcher(); readonly string[] _args; bool _busy; string _note = ""; DateTime _checked;
         readonly System.Windows.Threading.DispatcherTimer _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
@@ -50,6 +65,11 @@ namespace Sts2Launcher
                 AutomationProperties.SetName(c, o[1]);
                 c.Turned(() => { L.Set.Options.Remove(o[0]); if (c.IsChecked == true) L.Set.Options.Add(o[0]); L.Save(); Summary(); });
                 var row = new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(18, 13, 18, 13), Child = c }; c.Margin = new Thickness(0); OptionList.Children.Add(row);
+            }
+            foreach (var o in UaWays)
+            {
+                var r = new RadioButton { GroupName = "ukrainian", Style = (Style)FindResource("Choice"), Tag = o[0], Content = Stack(Line(o[1], 14.5), Small(o[2])) }; AutomationProperties.SetName(r, o[1]);
+                r.Click += async (s, e) => { if (!L.Ukr.Stands(o[0])) await PickUkrainian(o[0]); }; UaList.Children.Add(r);
             }
             foreach (var d in DriverList)
             {
@@ -187,7 +207,7 @@ namespace Sts2Launcher
         /// <summary>Reads the authors' lists again and, if the tick is on, installs the updates. A quiet one shows no message box.</summary>
         async Task Refresh(bool quiet = false) => await Work(async () =>
         {
-            Say("Перевіряю оновлення персонажів…", -1); await L.Load(); _checked = DateTime.Now; _note = ""; _waiting = false;
+            Say("Перевіряю оновлення персонажів…", -1); await Task.WhenAll(L.Load(), L.Ukr.Look()); _checked = DateTime.Now; _note = ""; _waiting = false;
             var news = L.Pending(); var here = L.Installed();
             var rest = L.Heroes.Where(h => !news.Contains(h) && L.HasUpdate(h, here.FirstOrDefault(m => m.Id == h.id))).ToList(); // unticked, or made for a newer game
             string later = rest.Count == 0 ? "" : "Не оновлюються самі: " + string.Join(", ", rest.Select(h => h.name + (L.Fits(h) ? " (без галочки)" : " (потрібна новіша гра)"))) + ".";
@@ -200,6 +220,7 @@ namespace Sts2Launcher
             else if (!L.Set.Update) _note = "Є оновлення: " + string.Join(", ", news.Select(h => h.name + " " + h.version));
             else if (Launcher.Running()) { _waiting = true; _note = "Є оновлення: " + string.Join(", ", news.Select(h => h.name)) + ". Встановлю, коли гру буде закрито."; }
             else _note = await L.UpdateAll(Say);
+            if (L.Set.Update && !Launcher.Running()) try { if (await L.Ukr.Update(Say)) _note = ("Оновлено український переклад. " + _note).Trim(); } catch (Exception e) { Files.Log("translation: " + e); }
         }, null, quiet);
         /// <summary>The button under a character: look for a newer version of this one and install it, whatever the tick says.</summary>
         async Task CheckOne(Hero h) => await Work(async () =>
@@ -259,13 +280,13 @@ namespace Sts2Launcher
             }
             ApplySearch();
             if (L.Shelves.Count == 0 && !_busy) Authors.Children.Add(Small("Не вказано жодного репозиторію. Додай його в налаштуваннях."));
-            foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && L.Heroes.All(h => h.id != m.Id && L.Former(h)?.Id != m.Id)))
+            foreach (var m in here.Where(m => m.Id != Launcher.OptionsMod && m.Id != Ukrainian.ModId && L.Heroes.All(h => h.id != m.Id && L.Former(h)?.Id != m.Id)))
             {
                 var c = new CheckBox { Content = Stack(Line(m.Name + "  " + m.Version, 14.5)), IsChecked = L.Wanted(m.Id, m.On), Margin = new Thickness(0, 4, 0, 4) }; AutomationProperties.SetName(c, m.Name);
                 c.Turned(() => { L.Set.Mods[m.Id] = c.IsChecked == true; L.Save(); Summary(); }); Others.Children.Add(c);
                 if (m.Id == Launcher.OldUnlock) ((StackPanel)c.Content).Children.Add(Small("Замінено галочкою «Усіх персонажів»"));
             }
-            OthersBox.Visibility = Others.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed; Summary();
+            OthersBox.Visibility = Others.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed; Summary(); DrawUkrainian();
         }
         void Summary()
         {
@@ -378,10 +399,11 @@ namespace Sts2Launcher
         }
         void ShowPublish(object s, RoutedEventArgs e) { TakeSettings(); new PublishWindow(L) { Owner = this }.ShowDialog(); }
 
-        // --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
+        // --ukrainian mod|replace|off: pick the translation; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
         async Task Script()
         {
             int i;
+            if ((i = Array.IndexOf(_args, "--ukrainian")) >= 0) await PickUkrainian(_args[i + 1] == "off" ? "" : _args[i + 1]);
             if (_args.Contains("--apply")) await Work(Prepare, "applied");
             if ((i = Array.IndexOf(_args, "--shot")) >= 0)
             {

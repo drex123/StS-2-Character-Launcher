@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>STS2-Launcher</AssemblyName>
     <RootNamespace>Sts2Launcher</RootNamespace>
-    <Version>1.6.1</Version>
+    <Version>1.7.0</Version>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <Prefer32Bit>false</Prefer32Bit>
     <DebugType>none</DebugType>
@@ -14,12 +14,14 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Core.cs;Publish.cs;Gallery.cs;Quiet.cs;Motion.cs;CardView.cs;HeroPage.cs;SelfUpdate.cs;MainWindow.xaml.cs;PublishWindow.xaml.cs;App.xaml.cs" />
+    <Compile Include="Core.cs;Publish.cs;Ukrainian.cs;Gallery.cs;Quiet.cs;Motion.cs;CardView.cs;HeroPage.cs;SelfUpdate.cs;MainWindow.xaml.cs;PublishWindow.xaml.cs;App.xaml.cs" />
     <Resource Include="icon.ico" />
     <EmbeddedResource Include="options-mod\bin\LauncherOptions.dll" LogicalName="LauncherOptions.dll" />
     <EmbeddedResource Include="options-mod\LauncherOptions.json" LogicalName="LauncherOptions.json" />
     <EmbeddedResource Include="gallery-mod\bin\LauncherGallery.dll" LogicalName="LauncherGallery.dll" />
     <EmbeddedResource Include="gallery-mod\LauncherGallery.json" LogicalName="LauncherGallery.json" />
+    <EmbeddedResource Include="ukrainian-mod\bin\UkrainianLanguage.dll" LogicalName="UkrainianLanguage.dll" />
+    <EmbeddedResource Include="ukrainian-mod\UkrainianLanguage.json" LogicalName="UkrainianLanguage.json" />
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />
