@@ -3,9 +3,9 @@ import json,sys,os,re,io,time,shutil,subprocess,threading,traceback,zipfile,http
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
-import store,mod,rig,art,text,foreign,update,quiet
+import store,mod,rig,art,text,foreign,update,quiet,hud
 from store import HOME,GAMEDATA
-VERSION='1.1.1';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
+VERSION='1.2.0';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
 ORIGINALS=('IRONCLAD','SILENT','DEFECT','REGENT','NECROBINDER')
 def point():
  g=store.game();foreign.MODS=(g/'mods') if g else HOME/'no-game';foreign.STORE=HOME/'mods'
@@ -16,7 +16,7 @@ def others():
   if h['id']==foreign.OWN and not (foreign.MODS/h['id']).exists():continue
   f=foreign.MODS/h['id']/f'{h["id"]}.dll'
   if h['id'] in(EXPORT,store.EDITS) or f.exists() and mod.is_kit(f):continue
-  o.append(h)
+  h['hud']=hud.has(h['id']);o.append(h)
  return o
 # ---------- data of the game: read once by the game itself, kept only here ----------
 job=dict(state='idle',error='')
@@ -125,6 +125,7 @@ class H(BaseHTTPRequestHandler):
   m=re.fullmatch(r'/sound/(\w+)/(\w+)',p)
   if m:f=store.sound_file(m[1],m[2]);assert f.exists(),'Немає звуку.';return self.out(200,store.wav(f.read_bytes()),'audio/wav')
   if p.startswith('/rig/'):return self.rig_get(p[4:])
+  if p.startswith('/hud/'):return self.hud_get(p[4:])
   self.out(404,dict(error='Немає такої сторінки.'))
  def bad(self,P):return [dict(stop=a,text=b) for a,b in mod.problems(P,store.read(GAMEDATA/'game.json'))]
  def arts(self,i):return [f'{f.parent.name}/{f.stem}' for f in (store.box(i)/'art').rglob('*.png')]
@@ -140,6 +141,7 @@ class H(BaseHTTPRequestHandler):
  def post(self):
   p,q=self.p,self.q
   if p.startswith('/rig/'):return self.rig_post(p[4:])
+  if p.startswith('/hud/'):return self.hud_post(p[4:])
   with LOCK:
    if p=='/api/create':
     d=self.js()
@@ -265,6 +267,27 @@ class H(BaseHTTPRequestHandler):
     if p=='/install':foreign.install(H_,self.js());foreign.note(H_);return self.out(200,{})
     if p=='/restore':foreign.restore(H_);return self.out(200,{})
   self.out(404,dict(error='Немає такої дії.'))
+ # ---------- fight interface ----------
+ def hud_get(self,p):
+  point();h=self.q.get('hero','')
+  if p=='/data':return self.out(200,hud.data(h))
+  m=re.fullmatch(r'/(pic|own)/([a-z0-9]+)',p)
+  if m:return self.out(200,hud.author(h,m[2]),'image/png') if m[1]=='pic' else self.file(hud.own(h,m[2]),'image/png')
+  self.out(404,dict(error='Немає файлу.'))
+ def hud_post(self,p):
+  with LOCK:
+   point();h=self.q.get('hero','')
+   if p=='/pic':return self.out(200,hud.picture(h,self.body))
+   if p=='/import':return self.out(200,hud.unpack(h,self.body))
+   X=self.js()
+   if p=='/save':X=hud.save(h,X);return self.out(200,dict(status=hud.status(h,X)))
+   if p=='/variant':return self.out(200,hud.variant(h,self.q['name'],X))
+   if p=='/variantdel':return self.out(200,hud.variant(h,self.q['name']))
+   if p=='/apply':X=hud.apply(h,X);return self.out(200,dict(status=hud.status(h,X)))
+   if p=='/restore':hud.put_away(h);X=hud.save(h,X);return self.out(200,dict(status=hud.status(h,X)))
+   if p=='/export':b=hud.export(h,X)
+   else:return self.out(404,dict(error='Немає такої дії.'))
+  self.keep(b,f'{h}-interface.zip')
 shell=dict(w=None,unsaved=False)
 class Server(ThreadingHTTPServer):allow_reuse_address=False;daemon_threads=True
 def message(t,ask=False):

@@ -1,0 +1,51 @@
+"""python test_hud.py <folder of a mod with an interface description> : the interface editor's files, in a temporary folder, no game needed."""
+import os,sys,tempfile,json,shutil,io,zipfile
+from pathlib import Path
+T=Path(tempfile.mkdtemp());os.environ['HEROSTUDIO_HOME']=str(T/'home');G=T/'game';(G/'mods').mkdir(parents=True);(G/'SlayTheSpire2.exe').write_bytes(b'');os.environ['HEROSTUDIO_GAME']=str(G)
+import store,studio,hud,foreign
+from PIL import Image
+def fails(f,*a):
+ try:f(*a)
+ except AssertionError:return True
+ return False
+def main(src):
+ h=Path(src).name;D=G/'mods'/h;D.mkdir()
+ for f in Path(src).iterdir():
+  if f.is_file() and f.suffix in('.dll','.pck','.json'):shutil.copy2(f,D/f.name)
+ studio.point();before={f.name:f.read_bytes() for f in D.iterdir()};d=hud.need(h);R=dict(hud.rows(d));E=dict(format=1,values={},pics={})
+ assert next(o for o in studio.others() if o['id']==h)['hud'];assert hud.data(h)['doc']['values']=={} and hud.data(h)['status']=='author'
+ for k,p in R.items():assert 'color' in p or p['min']<=p['def']<=p['max'],k
+ # reading: limits, unknown names, wrong kinds, other versions
+ c=lambda **v:hud.clean(d,dict(E,values=v['v']))
+ assert c(v={'dial.x':1e9})[0]['values']=={'dial.x':900} and c(v={'round.count':-3})[0]['values']=={'round.count':1};assert c(v={'dial.x':d_(R,'dial.x')})==(dict(format=1,hero=d['hero'],values={},pics={}),0)
+ for v in('1',None,True,float('nan'),float('inf'),[],{}):assert c(v={'dial.x':v})[0]['values']=={} and c(v={'dial.x':v})[1]==1,v
+ assert c(v={'nope':1,'steam.color':'12345'})[1]==2 and c(v={'steam.color':'00ff00'})[0]['values']=={'steam.color':'00FF00'}
+ assert fails(hud.clean,d,dict(E,format=2)) and fails(hud.clean,d,dict(E,hero='Other')) and fails(hud.clean,d,[])
+ # pictures
+ im=Image.new('RGBA',(3000,1500));im.paste((255,0,0,255),(10,10,2000,1400));p=hud.picture(h,store.png(im));assert max(p['w'],p['h'])==hud.SIDE and not p['opaque'];assert fails(hud.picture,h,b'no') and fails(hud.picture,h,store.png(Image.new('RGBA',(9,9))))
+ for i in hud.pics(d):assert Image.open(io.BytesIO(hud.author(h,i))).width>4
+ assert fails(hud.author,h,'nope') and fails(hud.own,h,'../x') and fails(hud.folder,'..')
+ # saving, a copy before every write, a broken file
+ A=dict(E,values={'dial.x':180,'a.sway.speed':.4},pics={'round':p['id']});hud.save(h,A);hud.save(h,A);B=hud.box(h);assert not (B/'backups').exists();hud.save(h,dict(E,values={'dial.x':10}));assert json.loads(next((B/'backups').glob('*current.json')).read_text(encoding='utf8'))['values']['dial.x']==180
+ (B/'current.json').write_text('{"form',encoding='utf8');assert hud.data(h)['doc']['values']=={} and list(B.glob('broken-*'));hud.save(h,A)
+ (B/'current.json').write_text(json.dumps(dict(A,pics={'round':'0'*20})),encoding='utf8');assert hud.data(h)['doc']['pics']=={};hud.save(h,A)
+ # variants
+ assert list(hud.variant(h,'  Мій   вигляд ',A))==['Мій вигляд'] and fails(hud.variant,h,' ',A);assert hud.data(h)['variants']['Мій вигляд']['values']==A['values'];assert hud.variant(h,'Мій вигляд')=={} and any('variants' in f.name for f in (B/'backups').iterdir())
+ # the game: put in, changed, taken out; the mod's own files stay as they are
+ X=hud.apply(h,A);assert hud.status(h,X)=='same';g=json.loads((D/'interface.hud').read_text(encoding='utf8'));assert g['values']==A['values'] and g['pics']==['round'] and Image.open(D/'interface/round.png').width==hud.SIDE
+ Y=hud.apply(h,dict(E,values={'dial.x':50}));assert not (D/'interface').exists() and list((B/'from-game').rglob('round.png')) and hud.status(h,X)=='other' and hud.status(h,Y)=='same'
+ hud.put_away(h);assert not (D/'interface.hud').exists() and hud.status(h,Y)=='author';hud.apply(h,A);hud.apply(h,E);assert not (D/'interface.hud').exists();assert {f.name:f.read_bytes() for f in D.iterdir()}==before
+ # to a file and back
+ b=hud.export(h,A);r=hud.unpack(h,b);assert r['doc']['values']==A['values'] and r['doc']['pics']==A['pics'] and not r['dropped'],r
+ assert hud.unpack(h,json.dumps(dict(format=1,values={'x':1,'dial.y':-70})).encode())==dict(doc=dict(format=1,hero=d['hero'],values={'dial.y':-70},pics={}),dropped=1)
+ for bad in(b'',b'PK12',b'[]',b'{}',b.replace(b'interface.hud',b'interface.hux')):assert fails(hud.unpack,h,bad),bad[:20]
+ q=io.BytesIO()
+ with zipfile.ZipFile(q,'w') as z:z.writestr('interface.hud',json.dumps(dict(format=1,values={},pics=['round','../../x'])));z.writestr('interface/../../evil.png',store.png(im));z.writestr('interface/round.png',b'broken')
+ assert fails(hud.unpack,h,q.getvalue()) and not list(T.rglob('evil*'))
+ # a mod without a description
+ (G/'mods/Plain').mkdir();assert not hud.has('Plain') and fails(hud.need,'Plain')
+ print('OK',len(R),'values',h)
+d_=lambda R,k:R[k]['def']
+if __name__=='__main__':
+ try:main(sys.argv[1])
+ finally:shutil.rmtree(T,ignore_errors=True)
