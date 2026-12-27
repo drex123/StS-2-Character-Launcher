@@ -77,28 +77,6 @@
       <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Padding" Value="13,6"/><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="0,0,6,6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/><Setter Property="Template" Value="{StaticResource ChipBody}"/>
     </Style>
 
-    <!-- one of several ways, each a panel with a line of explanation -->
-    <Style x:Key="Choice" TargetType="RadioButton">
-      <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Margin" Value="0,0,0,8"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-      <Setter Property="Template"><Setter.Value>
-        <ControlTemplate TargetType="RadioButton">
-          <Border x:Name="B" Background="{StaticResource Panel}" BorderBrush="{StaticResource Panel}" BorderThickness="1" CornerRadius="12" Padding="17,12">
-            <DockPanel>
-              <Grid Width="20" Height="20" VerticalAlignment="Center" Margin="0,0,16,0">
-                <Ellipse x:Name="Ring" Stroke="#5A5169" StrokeThickness="2"/>
-                <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource Hot}" Opacity="0"/>
-              </Grid>
-              <ContentPresenter VerticalAlignment="Center"/>
-            </DockPanel>
-          </Border>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{StaticResource Raised}"/></Trigger>
-            <Trigger Property="IsChecked" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Accent}"/><Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Accent}"/><Setter TargetName="Dot" Property="Opacity" Value="1"/></Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value></Setter>
-    </Style>
-
     <!-- every tick is a switch -->
     <Style TargetType="CheckBox">
       <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>

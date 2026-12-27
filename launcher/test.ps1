@@ -42,42 +42,54 @@ public static class LookTest
         Put(P("repo", "translation.json"), "{\"format\":1,\"version\":\"" + version + "\",\"game\":\"0.115.0\",\"file\":\"translation/ukrainian.zip\",\"sha256\":\"" + (spoil ? "00" : Files.Hash(z)) + "\",\"size\":1}");
     }
     static Launcher Begin(string lang) { var l = Fresh(null, false); if (Directory.Exists(U)) Directory.Delete(U, true); if (Directory.Exists(Path.Combine(Files.Data, "translation"))) Directory.Delete(Path.Combine(Files.Data, "translation"), true); Put(P("user", "steam", "7", "settings.save"), Set0(lang)); Put(P("game", "release_info.json"), "{\"version\":\"v0.115.0\"}"); l.Set.Saves = P("user", "steam"); l.Set.LauncherFrom = P("repo"); return l; }
-    static bool Pick(Launcher l, string way) { try { l.Ukr.Choose(way, (s, k) => { }).GetAwaiter().GetResult(); return true; } catch (Exception e) { last = e; return false; } }
+    static bool Turn(Launcher l, string way, bool on) { try { l.Ukr.Turn(way, on, (s, k) => { }).GetAwaiter().GetResult(); return true; } catch (Exception e) { last = e; return false; } }
+    static string Now() { return new Launcher0().Read(Lang()); }
+    class Launcher0 { public string Read(string s) { return System.Text.RegularExpressions.Regex.Match(s, "\"language\": \"?(\\w+)").Groups[1].Value; } }
+    static void Play(string lang) { Put(P("user", "steam", "7", "settings.save"), Set0(lang)); }
+    static string Go(Launcher l, bool clean) { l.Ukr.Starting(clean); return Now(); }
     static Exception last;
     static bool Renew(Launcher l) { l.Ukr.Look().GetAwaiter().GetResult(); return l.Ukr.Update((s, k) => { }).GetAwaiter().GetResult(); }
     static bool Neat() { return !Directory.Exists(P("game", "mods_off", ".ukrainian")) && !Directory.Exists(P("user", ".ukrainian-launcher")); }
     static void Translation()
     {
-        const string A = "{\"A\":\"Їжак\"}", B = "{\"A\":\"Їжак і ґава\"}"; string rus = P("user", "localization_override", "rus"), mod = P("game", "mods", "UkrainianLanguage"), cards = Path.Combine(rus, "cards.json");
-        Texts("1.0.0", A, true, false); var l = Begin("deu");
-        Is(l.Ukr.Way == "" && l.Ukr.Stands(""), "ua: off at first"); Is(Pick(l, "mod"), "ua: mod " + last); Is(l.Ukr.Way == "mod" && l.Ukr.Stands("mod") && File.ReadAllText(Path.Combine(mod, "texts.ua")).Contains("cards") && File.Exists(Path.Combine(mod, "UkrainianLanguage.json")) && Directory.GetFiles(mod, "*.json").Length == 1 && !Directory.Exists(rus) && !Directory.Exists(P("game", "mods", "UaFont")), "ua: mod files");
-        Is(Lang() == Set0("ukr") && Directory.GetFiles(Path.Combine(l.Backups, "settings")).Any(f => File.ReadAllText(f) == Set0("deu")), "ua: language set, the former settings kept"); Is(Neat(), "ua: nothing left behind");
-        l.Apply((s, k) => { }).GetAwaiter().GetResult(); Is(l.Ukr.Way == "mod", "ua: stays through a start"); l.Ukr.Starting(true); Put(P("user", "steam", "7", "settings.save"), Set0("eng")); l.Ukr.Starting(false); Is(Lang() == Set0("ukr"), "ua: back after the clean game");
-        Put(P("user", "steam", "7", "settings.save"), Set0("eng")); l.Ukr.Starting(false); Is(Lang() == Set0("eng"), "ua: English picked by the player stays");
-        Is(Pick(l, "replace"), "ua: replace " + last); Is(l.Ukr.Way == "replace" && !Directory.Exists(mod) && File.ReadAllText(cards) == A && File.Exists(P("game", "mods", "UaFont", "UaFont.dll")) && Lang() == Set0("rus") && Neat(), "ua: replace files, no mod");
-        Is(Pick(l, "mod") && !Directory.Exists(rus) && !Directory.Exists(P("game", "mods", "UaFont")) && l.Ukr.Way == "mod", "ua: back to mod"); Is(Pick(l, "") && l.Ukr.Way == "" && !Directory.Exists(mod) && !Directory.Exists(rus) && Lang() == Set0("deu") && Neat(), "ua: off, the first language is back");
+        const string A = "{\"A\":\"Їжак\"}", B = "{\"A\":\"Їжак і ґава\"}"; string rus = P("user", "localization_override", "rus"), mod = P("game", "mods", "UkrainianLanguage"), cards = Path.Combine(rus, "cards.json"), font = P("game", "mods", "UaFont", "UaFont.dll");
+        Texts("1.0.0", A, true, false);
+        // every order of the two switches, both kinds of start
+        foreach (var first in new[] { "mod", "replace" }) foreach (var off in new[] { "mod", "replace" })
+        {
+            var x = Begin("deu"); var second = first == "mod" ? "replace" : "mod"; var left = off == "mod" ? "replace" : "mod"; var t = "ua " + first + "+" + second + "-" + off + ": ";
+            Is(Go(x, false) == "deu" && Go(x, true) == "deu", t + "nothing on, nothing changed");
+            Is(Turn(x, first, true) && x.Ukr.Has(first) && !x.Ukr.Has(second) && Neat(), t + "one on " + last); Is(Go(x, false) == (first == "mod" ? "ukr" : "rus") && Go(x, true) == (first == "mod" ? "deu" : "rus") && Go(x, false) == (first == "mod" ? "ukr" : "rus"), t + "one: starts");
+            var kept = Tree(first == "mod" ? mod : rus); Is(Turn(x, second, true) && x.Ukr.HasMod && x.Ukr.HasReplace && Tree(first == "mod" ? mod : rus) == kept && Neat(), t + "both on, the first is not touched"); Is(Go(x, true) == "rus" && Go(x, false) == "ukr" && Go(x, true) == "rus", t + "both: starts");
+            kept = Tree(left == "mod" ? mod : rus); Is(Turn(x, off, false) && !x.Ukr.Has(off) && Tree(left == "mod" ? mod : rus) == kept && File.Exists(font) == (left == "replace"), t + "one off, the other is not touched"); Is(Go(x, false) == (left == "mod" ? "ukr" : "rus") && Go(x, true) == (left == "mod" ? "deu" : "rus"), t + "one left: starts");
+            Is(Turn(x, left, false) && !x.Ukr.HasMod && !x.Ukr.HasReplace && Now() == "deu" && !Directory.Exists(mod) && !Directory.Exists(rus) && Neat(), t + "all off, the first language is back");
+        }
+        // the player's own choice in the game
+        var l = Begin("eng"); Turn(l, "mod", true); Turn(l, "replace", true); Play("fra"); Is(Go(l, false) == "fra" && Go(l, true) == "fra" && l.Ukr.State().Contains("Français"), "ua: own choice stays"); Is(Turn(l, "mod", false) && Now() == "fra", "ua: also when one goes off"); Is(Turn(l, "mod", true) && Now() == "ukr", "ua: a switch turned on brings Ukrainian");
+        Play("eng"); Is(Go(l, false) == "eng", "ua: English picked in the game stays"); Play("ukr"); Is(Go(l, true) == "rus" && Go(l, false) == "ukr", "ua: Ukrainian picked again"); Turn(l, "replace", false); Is(Go(l, true) == "eng" && Go(l, false) == "ukr", "ua: English written by the launcher is no choice"); Go(l, true); Play("fra"); Is(Go(l, false) == "fra", "ua: a choice made in the clean game stays"); 
+        l.Apply((s, k) => { }).GetAwaiter().GetResult(); Is(l.Ukr.HasMod && Directory.GetFiles(mod, "*.json").Length == 1 && File.ReadAllText(Path.Combine(mod, "texts.ua")).Contains("cards"), "ua: the mod stays through a start"); Is(Directory.GetFiles(Path.Combine(l.Backups, "settings")).Any(f => File.ReadAllText(f) == Set0("fra")), "ua: the former settings are kept");
 
-        l = Begin("rus"); Put(cards, "{\"A\":\"Ёж\"}"); Is(l.Ukr.Way == "", "ua: Russian texts of the player are no translation"); Is(Pick(l, "replace") && File.ReadAllText(cards) == A, "ua: over own Russian texts"); Is(Pick(l, "mod") && File.ReadAllText(cards).Contains("Ёж"), "ua: own Russian texts are back with the mod");
-        Is(Pick(l, "replace") && Pick(l, "") && File.ReadAllText(cards).Contains("Ёж") && Lang() == Set0("rus"), "ua: own Russian texts are back when off");
-        l = Begin("rus"); Put(cards, B); Put(Path.Combine(rus, "own.json"), "{}"); Is(l.Ukr.Way == "replace" && !l.Ukr.Stands("replace") && !Renew(l) && File.ReadAllText(cards) == B, "ua: a hand-made replacement is seen and not renewed");
-        Is(Pick(l, "mod") && !Directory.Exists(rus) && Directory.GetDirectories(U, "rus-ukrainian-*").Any(d => File.ReadAllText(Path.Combine(d, "cards.json")) == B && File.Exists(Path.Combine(d, "own.json"))), "ua: it is kept as a copy"); Is(Pick(l, "") && Lang() == Set0("eng"), "ua: off after a hand-made one");
+        l = Begin("rus"); Put(cards, "{\"A\":\"Ёж\"}"); Is(!l.Ukr.HasReplace, "ua: Russian texts of the player are no translation"); Is(Turn(l, "replace", true) && File.ReadAllText(cards) == A, "ua: over own Russian texts"); Is(Turn(l, "mod", true) && File.ReadAllText(cards) == A && Turn(l, "replace", false) && File.ReadAllText(cards).Contains("Ёж"), "ua: own Russian texts are back, the mod is on"); Is(Go(l, true) == "rus" && Go(l, false) == "ukr" && Turn(l, "mod", false) && Now() == "rus" && File.ReadAllText(cards).Contains("Ёж"), "ua: own Russian language is back");
+        l = Begin("rus"); Put(cards, B); Put(Path.Combine(rus, "own.json"), "{}"); Is(l.Ukr.HasReplace && !Renew(l) && l.Ukr.State().Contains("вручну"), "ua: a hand-made replacement is seen and not renewed"); Is(Turn(l, "mod", true) && File.ReadAllText(cards) == B && Go(l, true) == "rus" && Go(l, false) == "ukr", "ua: the mod beside it");
+        Is(Turn(l, "replace", false) && !Directory.Exists(rus) && Directory.GetDirectories(U, "rus-ukrainian-*").Any(d => File.ReadAllText(Path.Combine(d, "cards.json")) == B && File.Exists(Path.Combine(d, "own.json"))), "ua: turned off, a copy is kept"); Is(!l.Ukr.Broken && Neat(), "ua: nothing unfinished after a hand-made one"); Is(Turn(l, "mod", false) && Now() == "eng", "ua: off after a hand-made one");
+        l = Begin("rus"); Put(cards, B); Is(Turn(l, "replace", false) && !l.Ukr.HasReplace && !l.Ukr.Broken && Neat() && Now() == "eng", "ua: only a hand-made one, turned off"); l = Begin("rus"); Put(cards, B); Is(Turn(l, "replace", false) && Turn(l, "replace", true) && File.ReadAllText(cards) == A && Now() == "rus", "ua: and the launcher's own in its place");
+        Texts("1.0.0", A, false, false); l = Begin("deu"); Is(Turn(l, "replace", true) && Turn(l, "mod", true) && Turn(l, "replace", false) && !l.Ukr.Broken && Go(l, true) == "deu" && Turn(l, "mod", false) && Now() == "deu" && !l.Ukr.Broken && Neat(), "ua: without extra mods " + last); Texts("1.0.0", A, true, false);
 
         foreach (var way in new[] { "mod", "replace" })
         {
-            Texts("1.0.0", A, true, false); l = Begin("eng"); Is(Pick(l, way), "ua: " + way); Put(P("user", "steam", "7", "settings.save"), Set0("fra")); Texts("1.1.0", B, true, false);
-            Is(Renew(l) && l.Ukr.Mark.version == "1.1.0" && Lang() == Set0("fra") && l.Ukr.Way == way && !Renew(l), "ua: renewed once, language untouched, " + way);
-            Put(P("game", "release_info.json"), "{\"version\":\"v0.116.0\"}"); Is(l.Ukr.State().Contains("0.115.0") && l.Ukr.State().Contains("0.116.0"), "ua: tells about another game version");
-            var other = way == "mod" ? "replace" : "mod"; var was = Tree(P("game")) + Tree(P("user", "localization_override")) + Lang();
-            Texts("1.2.0", "{\"A\":", true, false); Is(!Renewed(l) && Tree(P("game")) + Tree(P("user", "localization_override")) + Lang() == was, "ua: broken texts change nothing"); Texts("1.3.0", A, true, true); Is(!Renewed(l) && !Pick(l, other) && Tree(P("game")) + Tree(P("user", "localization_override")) + Lang() == was, "ua: broken download changes nothing");
-            Texts("1.4.0", A, true, false); l.Ukr.Look().GetAwaiter().GetResult(); var held = way == "mod" ? Path.Combine(mod, "texts.ua") : P("game", "mods", "UaFont", "UaFont.dll");
-            using (File.Open(held, FileMode.Open, FileAccess.Read, FileShare.None)) Is(!Pick(l, other), "ua: a held file stops it"); Is(Tree(P("game")) + Tree(P("user", "localization_override")) + Lang() == was && !l.Ukr.Broken && Neat(), "ua: and all is as before, " + way);
-            // cut short: the old one is gone, the new one is not there yet
-            Directory.CreateDirectory(P("game", "mods_off", ".ukrainian", "x")); if (way == "mod") Directory.Delete(mod, true); else Directory.Delete(rus, true); Put(P("user", "launcher-ukrainian.json"), "{\"before\":\"eng\",\"kept\":\"\",\"todo\":\"" + other + "\"}");
-            Is(l.Ukr.Broken && !Renew(l) && l.Ukr.State().Contains("не завершилося"), "ua: a cut is noticed"); Is(Pick(l, other) && l.Ukr.Way == other && !l.Ukr.Broken && Neat(), "ua: and repaired"); Is(Pick(l, "") && l.Ukr.Way == "" && Lang() == Set0("eng"), "ua: off after the repair");
-            Directory.Delete(P("repo", "translation"), true); File.Delete(P("repo", "translation.json")); var again = new Launcher(); again.Set.Game = l.Set.Game; again.Set.Saves = l.Set.Saves; again.Set.LauncherFrom = l.Set.LauncherFrom; Is(Pick(again, way) && again.Ukr.Way == way, "ua: works from the last download without a network");
+            var other = way == "mod" ? "replace" : "mod"; Func<string> all = () => Tree(P("game")) + Tree(P("user", "localization_override")) + Lang();
+            Texts("1.0.0", A, true, false); l = Begin("eng"); Is(Turn(l, "mod", true) && Turn(l, "replace", true), "ua: both"); Play("fra"); Texts("1.1.0", B, true, false);
+            Is(Renew(l) && l.Ukr.Mark("mod").version == "1.1.0" && l.Ukr.Mark("replace").version == "1.1.0" && Now() == "fra" && !Renew(l), "ua: both renewed once, language untouched"); Is(Turn(l, other, false), "ua: one left");
+            Put(P("game", "release_info.json"), "{\"version\":\"v0.116.0\"}"); Is(l.Ukr.State().Contains("0.115.0") && l.Ukr.State().Contains("0.116.0"), "ua: tells about another game version"); var was = all();
+            Texts("1.2.0", "{\"A\":", true, false); Is(!Renewed(l) && all() == was, "ua: broken texts change nothing"); Texts("1.3.0", A, true, true); Is(!Renewed(l) && !Turn(l, other, true) && all() == was, "ua: broken download changes nothing");
+            Texts("1.4.0", A, true, false); var held = way == "mod" ? Path.Combine(mod, "texts.ua") : font;
+            using (File.Open(held, FileMode.Open, FileAccess.Read, FileShare.None)) Is(!Turn(l, way, false) && !Renewed(l), "ua: a held file stops it"); Is(all() == was && !l.Ukr.Broken && Neat(), "ua: and all is as before, " + way);
+            // cut short while turning this way on: nothing is there yet
+            Turn(l, way, false); Play("eng"); Directory.CreateDirectory(P("game", "mods_off", ".ukrainian", "x")); Put(P("user", "launcher-ukrainian.json"), "{\"before\":\"eng\",\"wrote\":\"\",\"kept\":\"\",\"todo\":\"" + way + "=1\"}");
+            Is(l.Ukr.Broken && l.Ukr.State().Contains("не завершилося") && Go(l, false) == "eng", "ua: a cut is noticed"); Is(Renew(l) && l.Ukr.Has(way) && !l.Ukr.Has(other) && !l.Ukr.Broken && Neat() && Now() == (way == "mod" ? "ukr" : "rus"), "ua: and finished"); Is(Turn(l, way, false) && Now() == "eng", "ua: off after that");
+            Directory.Delete(P("repo", "translation"), true); File.Delete(P("repo", "translation.json")); var again = new Launcher(); again.Set.Game = l.Set.Game; again.Set.Saves = l.Set.Saves; again.Set.LauncherFrom = l.Set.LauncherFrom; Is(Turn(again, way, true) && again.Ukr.Has(way), "ua: works from the last download without a network");
         }
-        l = Begin("eng"); Is(!Pick(l, "mod") && last.Message.Contains("немає в репозиторії") && l.Ukr.Way == "", "ua: none published"); 
-        Texts("1.0.0", A, false, false); l = Begin(null); Is(Pick(l, "mod") && Lang() == Set0("ukr") && Pick(l, "") && Lang() == Set0("eng"), "ua: a game without a chosen language"); Is(Json.Map("{\"a\":\"" + "x\"}").Count == 1, "json");
+        l = Begin("eng"); Is(!Turn(l, "mod", true) && last.Message.Contains("немає в репозиторії") && !l.Ukr.HasMod, "ua: none published"); Texts("1.0.0", A, false, false); l = Begin(null); Is(Turn(l, "mod", true) && Now() == "ukr" && Turn(l, "mod", false) && Now() == "eng", "ua: a game without a chosen language");
     }
     static bool Renewed(Launcher l) { try { return Renew(l); } catch (Exception) { return false; } }
     public static int Main()
