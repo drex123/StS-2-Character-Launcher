@@ -4,78 +4,79 @@
     {
       "id": "Kaidannyk",
       "name": "Кайданник",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "author": "Kaidannyk mod project",
       "description": "В'язень у балахоні з лахміття. Ланцюги або захищають його, або сковують і рвуть ворогів. 91 карта, власні реліквії та зілля.",
       "image": "characters/Kaidannyk/preview.png",
       "character_id": "KAIDANNYK",
       "min_game_version": "0.115.0",
-      "sha256": "3498ee067405f78a73dbb410078abcd3856f3b37e4b8a13a3ef693706f3fa8ba",
-      "size": 69080068,
+      "sha256": "fc6600039404c79a6c9379e0233fb9e2e5156e1eb3aa585892820d486972a3cb",
+      "size": 69143623,
       "parts": [
-        "characters/Kaidannyk/Kaidannyk-0.6.1.zip.001",
-        "characters/Kaidannyk/Kaidannyk-0.6.1.zip.002"
+        "characters/Kaidannyk/Kaidannyk-0.7.0.zip.001",
+        "characters/Kaidannyk/Kaidannyk-0.7.0.zip.002"
       ],
       "replaces": [],
       "gallery": {
         "data": "characters/Kaidannyk/gallery.zip",
-        "data_sha256": "d2da151b8c638fd741bcf0c5302eeb45a8f230795b48ae9aeb782bdc6bb41048",
+        "data_sha256": "4d184ba99ed0709c94f83ba2f610a77336f8b55f43295cfdbcca454019466ddf",
         "motion": "characters/Kaidannyk/motion.zip",
         "motion_sha256": "19307f1b2b397baf711c7867b6c6cfbd7971ec0afe9687d7db7dec1dfc157824",
-        "data_size": 4919011,
+        "data_size": 4919958,
         "motion_size": 13662469
       }
     },
     {
       "id": "Kotlyar",
       "name": "Котляр",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "author": "Kotlyar mod project",
       "description": "Порожні лати з паровою машиною на спині й гарматою під рукою. Тиск посилює кожен удар, Набої потрібні для пострілів. 86 карт, 9 реліквій, 3 зілля.",
       "image": "characters/Kotlyar/preview.png",
       "character_id": "KOTLYAR",
       "min_game_version": "0.115.0",
-      "sha256": "6a47726eed496aee7736cc1a677716f536a289714be2ebe9f8389fecc72a28cc",
-      "size": 50645165,
+      "sha256": "7f7d3dc9c17c3342d1c9673b1a992e96510fe1f6fc6d477353307fd4cd179969",
+      "size": 95250910,
       "parts": [
-        "characters/Kotlyar/Kotlyar-0.5.2.zip.001",
-        "characters/Kotlyar/Kotlyar-0.5.2.zip.002"
+        "characters/Kotlyar/Kotlyar-0.6.0.zip.001",
+        "characters/Kotlyar/Kotlyar-0.6.0.zip.002",
+        "characters/Kotlyar/Kotlyar-0.6.0.zip.003"
       ],
       "replaces": [],
       "gallery": {
         "data": "characters/Kotlyar/gallery.zip",
-        "data_sha256": "2d0e2543d2fc7968972dab6f0159a467a298f93c695b14e93de5286a59a0dab4",
+        "data_sha256": "2b5d0a32a5d0f0c6c2b73e6b5a2be73fb289fbfee882efb84d29e019bfee9bd1",
         "motion": "characters/Kotlyar/motion.zip",
         "motion_sha256": "c8cfb461fe7490198b498808731a6e36e924a6c913bce4dddaa1ddcc9fb0656b",
-        "data_size": 3066616,
+        "data_size": 5002764,
         "motion_size": 17002835
       }
     },
     {
       "id": "Severyn",
       "name": "Северин",
-      "version": "0.8.20",
+      "version": "0.9.0",
       "author": "Severyn mod project",
       "description": "Шляхтич-вампір із двома формами. Ранить ворогів, п'є їхню кров і випускає внутрішнього звіра. 91 карта, 9 реліквій, 3 зілля.",
       "image": "characters/Severyn/preview.jpg",
       "character_id": "UPYR",
       "min_game_version": "0.115.0",
-      "sha256": "dd4b982488dcce6a01291c0cbddbc7f03ac75d7afc9968e185d45d8c3a241a07",
-      "size": 98642957,
+      "sha256": "df1f068d0ff3c6abeda4aacd79d55f8139487ef66a3c100fa01306b3fd1de205",
+      "size": 98643081,
       "parts": [
-        "characters/Severyn/Severyn-0.8.20.zip.001",
-        "characters/Severyn/Severyn-0.8.20.zip.002",
-        "characters/Severyn/Severyn-0.8.20.zip.003"
+        "characters/Severyn/Severyn-0.9.0.zip.001",
+        "characters/Severyn/Severyn-0.9.0.zip.002",
+        "characters/Severyn/Severyn-0.9.0.zip.003"
       ],
       "replaces": [
         "Upyr"
       ],
       "gallery": {
         "data": "characters/Severyn/gallery.zip",
-        "data_sha256": "69cb069f97bdbccea6cb0d1e90a215b090749a68e98a9030b9ec84be5194cb39",
+        "data_sha256": "d6a883248e84188cb5d5c7fb04f17dc192aafcc0109953b2766384122b4f1443",
         "motion": "characters/Severyn/motion.zip",
         "motion_sha256": "3fe97ef95ddef9bd0cfa20459e3c1f57c8810265a95ae00a16e6031b6f74eeb3",
-        "data_size": 4538505,
+        "data_size": 4538567,
         "motion_size": 15606002
       }
     }
