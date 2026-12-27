@@ -23,12 +23,21 @@ def pck(f):
  return o
 def get(f,ix,p):
  with open(f,'rb') as h:h.seek(ix[p][1]);return h.read(ix[p][2])
-def replace(src,dst,path,data):
- """copy of the package where one file has new contents (added at the end, its record points there)"""
- ix=pck(src);at,_,_,base=ix[path];tmp=Path(str(dst)+'.new');shutil.copyfile(src,tmp)
+def replace(src,dst,files):
+ """copy of the package where some files have new contents (added at the end, their records point there)"""
+ ix=pck(src);tmp=Path(str(dst)+'.new');shutil.copyfile(src,tmp)
  with open(tmp,'r+b') as h:
-  h.seek(0,2);h.write(bytes(-h.tell()%16));pos=h.tell();h.write(data);h.seek(at);h.write(struct.pack('<QQ',pos-base,len(data))+hashlib.md5(data).digest())
- assert get(tmp,pck(tmp),path)==data;os.replace(tmp,dst)
+  for path,data in files.items():at,_,_,base=ix[path];h.seek(0,2);h.write(bytes(-h.tell()%16));pos=h.tell();h.write(data);h.seek(at);h.write(struct.pack('<QQ',pos-base,len(data))+hashlib.md5(data).digest())
+ n=pck(tmp);assert all(get(tmp,n,k)==v for k,v in files.items());os.replace(tmp,dst)
+def texture(im):
+ """a texture as Godot keeps it, with smaller copies; the colour of the edges does not fade to black"""
+ import io
+ im=im.convert('RGBA');w,h=im.size;L=[];a=np.asarray(im).astype(np.float32);q=np.concatenate([a[...,:3]*(a[...,3:]+.5),a[...,3:]+.5],2)
+ while True:
+  b=io.BytesIO();o=a if not L else np.concatenate([q[...,:3]/q[...,3:],q[...,3:]-.5],2);Image.fromarray(o.clip(0,255).round().astype(np.uint8)).save(b,'PNG');d=b'PNG '+b.getvalue();L.append(struct.pack('<I',len(d))+d);H,W=q.shape[:2]
+  if H==1 and W==1:break
+  z=(max(1,W//2),max(1,H//2));q=np.stack([np.asarray(Image.fromarray(q[...,i]).resize(z,Image.BOX)) for i in range(4)],2)
+ return b'GST2'+struct.pack('<12I',1,w,h,0,4294967295,0,0,0,1,w+h*65536,len(L)-1,5)+b''.join(L)
 def ctex(b):
  import io
  for m in(b'\x89PNG',b'RIFF'):
@@ -76,15 +85,16 @@ def digest(h):
  return x.hexdigest()
 def box(i):return STORE/re.sub(r'[^\w.\-]','_',i)
 def original(h):
- """copies the author's files once; a new version of the mod starts afresh. Returns (folder, True when the mod was updated)"""
+ """copies the author's files once, again for a new version of the mod. Returns (folder, where the former files and changes lie when the mod was updated)"""
  B=box(h['id']);S=B/'state.json';now=digest(h);st=json.loads(S.read_text(encoding='utf8')) if S.exists() else None;D=MODS/h['id']
- if st and now in(st['original'],st.get('installed')):return B/'original',False
+ if st and now in(st['original'],st.get('installed')):return B/'original',None
+ old=None
  if st: # updated by the author or the launcher
   old=B/time.strftime('before-%Y-%m-%d_%H-%M-%S');old.mkdir(parents=True)
   for n in('original','project.json','img'):
    if (B/n).exists():shutil.move(str(B/n),str(old/n))
  for f in watched(h):t=B/'original'/f.relative_to(D);t.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,t)
- S.write_text(json.dumps(dict(original=now)),encoding='utf8');return B/'original',bool(st)
+ S.write_text(json.dumps(dict(original=now)),encoding='utf8');return B/'original',old
 def note(h):
  S=box(h['id'])/'state.json';st=json.loads(S.read_text(encoding='utf8'));st['installed']=digest(h);S.write_text(json.dumps(st),encoding='utf8')
 def restore(h):
@@ -96,8 +106,8 @@ def restore(h):
 LABEL={11:'Волосся',19:'Плащ',31:'Хвіст',14:'Дальня нога',12:'Ближня нога',18:'Дальнє плече',10:'Тулуб',9:'Пояс',5:'Ближня кисть зі шпагою',7:'Ближнє плече',6:'Накидка з аксельбантами',1:'Голова',21:'Жабо',8:'Дальня шпага',23:'Дальня кисть'}
 ROOM=((0,'b','Багаття',675,67,-9),(1,'c','Крамниця',285,0,0))
 def clip(form,label,dur,loop,**x):return dict(form=form,label=label,dur=dur,loop=loop,swap=None,color=None,interp='linear',plant=False,tracks={},**x)
-def pieces(h):
- O,new=original(h);R=O/'rig';I=box(h['id'])/'img';I.mkdir(exist_ok=True);wolf=h['id']=='WolfOpera';parts=[]
+def pieces(h,src=None,I=None):
+ O,new=src or original(h);R=O/'rig';I=I or box(h['id'])/'img';I.mkdir(exist_ok=True);wolf=h['id']=='WolfOpera';parts=[]
  for l in (R/'model/parts.txt').read_text().splitlines():
   if not l.strip():continue
   i,x,y,w,hh=map(int,l.split());q=Image.open(R/f'model/{i}.png');q.convert('RGBA').save(I/f'{i}.png')
@@ -122,7 +132,7 @@ def warp(img,M,x0,y0,w,h):
  if k>1:o=o.resize((w,h),Image.BOX)
  v=np.array(o).astype(np.float32);v[...,:3]=np.where(v[...,3:]>0,v[...,:3]*255/np.maximum(v[...,3:],1),0);return Image.fromarray(v.clip(0,255).round().astype('uint8'))
 def bake_pieces(h,P):
- O,_=original(h);base,_,_=pieces(h);D=MODS/h['id']/'rig';I=box(h['id'])/'img';rows=[];files={}
+ O,_=original(h);base=pieces(h)[0];D=MODS/h['id']/'rig';I=box(h['id'])/'img';rows=[];files={}
  B={p['name']:p for f in base['forms'].values() for p in f['parts']};K=base['forms']['a'];G=P['forms']['a'];k=G['scale']/K['scale']
  S=lambda M,g,b:[M[0]*g['scale']/b['scale'],M[1]*g['scale']/b['scale'],(M[2]-g['cx'])*g['scale']/b['scale']+b['cx'],M[3]*g['scale']/b['scale'],M[4]*g['scale']/b['scale'],(M[5]-g['gy'])*g['scale']/b['scale']+b['gy']] # whole-figure size and centre go into every part
  for p in G['parts']:
@@ -137,7 +147,9 @@ def bake_pieces(h,P):
  rooms=None
  for i,f,_,H,ox,oy in ROOM:
   if f not in P['forms']:continue
-  g=P['forms'][f];p=g['parts'][0];b=base['forms'][f];M=S(p['M'],g,b);M0=B[p['name']]['M']
+  g=P['forms'][f]
+  if not g['parts']:continue
+  p=g['parts'][0];b=base['forms'][f];M=S(p['M'],g,b);M0=B[p['name']]['M']
   if p['img']==f'room{i}.png' and p['show'] and np.allclose(M,M0,atol=1e-3):continue
   rooms=rooms or Image.open(O/'rig/rooms.png').convert('RGBA');c=rooms.width//2;to=lambda m:[m[0]/M0[0],m[1]/M0[0],(m[2]-M0[2])/M0[0],m[3]/M0[4],m[4]/M0[4],(m[5]-M0[5])/M0[4]]
   rooms.paste(warp(Image.open(I/p['img']),to(M),0,0,c,rooms.height) if p['show'] else Image.new('RGBA',(c,rooms.height)),(i*c,0))
@@ -170,18 +182,20 @@ def region(page,r):
  w,h=(r['h'],r['w']) if r['rot'] in(90,270) else (r['w'],r['h']);q=page.crop((r['x'],r['y'],r['x']+w,r['y']+h))
  if r['rot']:q=q.rotate(-r['rot'],expand=True)
  o=Image.new('RGBA',(r['ow'],r['oh']));o.paste(q,(r['ox'],r['oh']-r['oy']-r['h']));return o
-def load_spine(h):
- O,new=original(h);D=MODS/h['id'];f,p,_=spine_files(D);f=O/f.relative_to(D)
+def load_spine(h,src=None):
+ """(skeleton, atlas text, page name -> picture, old files, where to write: skeleton and atlas and page name -> texture)"""
+ O,new=src or original(h);f,p,_=spine_files(O)
  if p:
-  ix=pck(f);J=json.loads(get(f,ix,p));A=[q for q in ix if q.endswith('.spatlas')];stem=p.rsplit('.',1)[0];a=next((q for q in A if q.rsplit('.',1)[0]==stem),A[0] if A else None);assert a,'немає атласу Spine';a=json.loads(get(f,ix,a))['atlas_data']
-  def page(n):
+  ix=pck(f);J=json.loads(get(f,ix,p));A=[q for q in ix if q.endswith('.spatlas')];stem=p.rsplit('.',1)[0];a=next((q for q in A if q.rsplit('.',1)[0]==stem),A[0] if A else None);assert a,'немає атласу Spine';W=dict(file=f,skeleton=p,atlas=a,raw=json.loads(get(f,ix,a)));a=W['raw']['atlas_data']
+  def where(n):
    n=n.rsplit('/',1)[-1];i=next((q for q in ix if q.endswith('/'+n+'.import')),None);assert i,f'немає текстури {n}'
-   t=re.search(r'path(?:\.\w+)?="res://([^"]+)"',get(f,ix,i).decode())[1];return ctex(get(f,ix,t))
+   t=re.search(r'path(?:\.\w+)?="res://([^"]+)"',get(f,ix,i).decode())[1];return t
+  W['texture']=where;page=lambda n:ctex(get(f,ix,where(n)))
  else:
-  J=json.loads(f.read_text(encoding='utf-8-sig'));a=next(f.parent.glob('*.atlas')).read_text(encoding='utf8');page=lambda n:Image.open(f.parent/n).convert('RGBA')
- return J,a,page,new
-def spine(h):
- J,at,page,new=load_spine(h);I=box(h['id'])/'img';I.mkdir(exist_ok=True);warn=set();R={}
+  J=json.loads(f.read_text(encoding='utf-8-sig'));q=next(f.parent.glob('*.atlas'));a=q.read_text(encoding='utf8');page=lambda n:Image.open(f.parent/n).convert('RGBA');W=dict(file=f,skeleton=None,atlas=q)
+ return J,a,page,new,W
+def spine(h,src=None,I=None):
+ J,at,page,new,_=load_spine(h,src);I=I or box(h['id'])/'img';I.mkdir(exist_ok=True);warn=set();R={}
  for pg,g in atlas(at).items():
   im=page(pg)
   for n,r in g.items():R.setdefault(n,(im,r))
@@ -226,17 +240,108 @@ def spine(h):
  P=dict(version=1,hero=h['id'],forms=dict(a=dict(name='Герой',cx=0,gy=0,scale=1,bones=bones,parts=parts)),clips={n:dict(clip('a',n,round(end(a),3) or 1,'loop' in n.lower() or 'idle' in n.lower()),interp='spline',base=n) for n,a in J.get('animations',{}).items()})
  if not P['clips']:P['clips']['still']=clip('a','Без руху',1,True)
  return P,dict(raw=J,mesh=mesh,warn=sorted(warn),scenes={}),new
-def bake_spine(h,J):
- restore(h);D=MODS/h['id'];f,p,_=spine_files(D);b=json.dumps(J,ensure_ascii=False,separators=(',',':')).encode()
- replace(box(h['id'])/'original'/f.relative_to(D),f,p,b) if p else f.write_bytes(b);note(h)
+def grow(text,im,add):
+ """the first page of the atlas with more pictures under it: (text, picture)"""
+ L=text.splitlines();a=next(i for i,l in enumerate(L) if l.strip());b=next((i for i in range(a,len(L)) if not L[i].strip()),len(L));z=next((i for i in range(a+1,b) if L[i].strip().startswith('size:')),None);assert z is not None,'В атласі героя немає розміру сторінки, додати малюнок не можна.'
+ W=max(im.width,*(q.width+8 for _,q in add));x,y,row=4,im.height+4,0;at=[]
+ for n,q in sorted(add,key=lambda v:-v[1].height):
+  if x+q.width+4>W:x=4;y+=row+8;row=0
+  at.append((n,q,x,y));x+=q.width+8;row=max(row,q.height)
+ H=(y+row+4+3)//4*4;W=(W+3)//4*4;assert max(W,H)<=8192,'Додані малюнки не вміщаються на текстуру героя: зменш їх або прибери зайві.';o=Image.new('RGBA',(W,H));o.paste(im,(0,0));N=[]
+ for n,q,x,y in at:o.paste(q,(x,y));N+=[n,f'bounds:{x},{y},{q.width},{q.height}']
+ L[z]=f'size:{W},{H}';return '\n'.join(L[:b]+N+L[b:])+'\n',o
+def bake_spine(h,J,P):
+ A=[p for p in P['forms']['a']['parts'] if p.get('own') and p['show']];I=box(h['id'])/'img';_,text,page,_,W=load_spine(h);b=json.dumps(J,ensure_ascii=False,separators=(',',':')).encode();S={s['name'] for s in J['slots']};D=MODS/h['id'];O=box(h['id'])/'original';to=D/W['file'].relative_to(O);add=[]
+ for p in A:
+  assert re.fullmatch(r'studio_\w{1,40}',p['name']) and p['name'] in S and re.fullmatch(r'[\w.\-]+\.png',p['img']),'Додану деталь пошкоджено.';q=Image.open(I/p['img']).convert('RGBA');M=p['M'];k=min(1,1.3*math.sqrt(abs(M[0]*M[4]-M[1]*M[3])),1024/max(q.size))
+  if k<1:q=q.resize((max(1,round(q.width*k)),max(1,round(q.height*k))),Image.LANCZOS)
+  add.append((p['name'],q))
+ if add:n=next(l.strip() for l in text.splitlines() if l.strip());text,im=grow(text,page(n),add)
+ F={W['skeleton']:b}
+ if W['skeleton'] and add:F[W['atlas']]=json.dumps(dict(W['raw'],atlas_data=text),ensure_ascii=False).encode();F[W['texture'](n)]=texture(im)
+ restore(h) # always from the author's files
+ if W['skeleton']:replace(W['file'],to,F)
+ else:
+  to.write_bytes(b)
+  if add:im.save(to.parent/n);(D/W['atlas'].relative_to(O)).write_text(text,encoding='utf8')
+ note(h)
+# ---------- a new version of the mod: the user's changes go over to it ----------
+def merge(P,U,B,skip=(),size=lambda q,p:(1,1)):
+ """P: the figure of the new version, U: the user's figure over the former version, B: the former version as it was. What the user changed is kept, the rest is the author's.
+ Values are taken as they stand and never added up: an author who has already taken them over changes nothing. -> (names of new parts, labels of vanished ones)"""
+ new=[];lost=[];near=lambda a,b:len(a)==len(b) and np.allclose(a,b,atol=1e-3)
+ for f,F in P['forms'].items():
+  u,b=(X['forms'].get(f) for X in(U,B))
+  if not u or not b:new+=[p['name'] for p in F['parts']];continue
+  N={p['name']:p for p in F['parts']};Q={p['name']:p for p in u['parts']};O={p['name']:p for p in b['parts']};new+=[n for n in N if n not in O];lost+=[p['label'] for n,p in O.items() if n not in N]
+  for k in('cx','gy','scale'):
+   if u[k]!=b[k]:F[k]=u[k]
+  J={x['name']:x for x in u['bones']};K={x['name']:x for x in b['bones']}
+  for x in F['bones']:
+   if x['name'] in J and x['name'] in K:x.update({k:J[x['name']][k] for k in('x','y','label') if J[x['name']][k]!=K[x['name']][k]})
+  F['bones']+=[x for x in u['bones'] if x.get('own')];H={x['name'] for x in F['bones']}|{''};root=F['bones'][0]['name'] if F['bones'] else ''
+  for x in F['bones']:
+   if x.get('own') and x['parent'] not in H:x['parent']=root
+  for n,p in N.items():
+   if n not in Q or n not in O:continue
+   q,o=Q[n],O[n]
+   if not near(q['M'],o['M']):x,y=size(q['img'],p['img']) if q['img']==o['img'] else (1,1);m=q['M'];p['M']=[m[0]*x,m[1]*y,m[2],m[3]*x,m[4]*y,m[5]] # the same place when the picture has another number of pixels
+   p.update({k:q[k] for k in('tint','show','label') if q.get(k)!=o.get(k)})
+   if 'M0' not in p and q['img']!=o['img']:p['img']=q['img']
+  def mine(p):p=dict(p);p['bones']=[x for x in p['bones'] if x in H] or [root];return p
+  gone=[];known=[n for n in O if n in N];order=[p['name'] for p in u['parts'] if p['name'] in N];away={g['name']:g for g in u.get('gone',[])}
+  for n in known:
+   if n not in Q:gone.append(dict(N[n],under=away.get(n,{}).get('under','')))
+  L=[p for p in F['parts'] if p['name'] not in {g['name'] for g in gone}]
+  if order!=[n for n in known if n in Q]: # the user changed the order: their parts take the places in it
+   it=iter(order);L=[N[next(it)] if p['name'] in Q else p for p in L]
+  for i,p in enumerate(u['parts']):
+   if p.get('own'):
+    k=next((x['name'] for x in reversed(u['parts'][:i]) if any(y['name']==x['name'] for y in L)),None);L.insert(next((j+1 for j,y in enumerate(L) if y['name']==k),0 if i==0 else len(L)),mine(p))
+  F['parts']=L;gone+=[mine(g) for g in u.get('gone',[]) if g.get('own')]
+  if gone:F['gone']=gone
+ left=[]
+ for n,c in P['clips'].items():
+  u,b=U['clips'].get(n),B['clips'].get(n)
+  if not u or not b or u==b:continue
+  if n in skip:left.append(c['label']);continue
+  G=P['forms'][c['form']];H={c['form']+x['name'] for x in G['bones']}
+  c.update({k:u[k] for k in('dur','interp') if u[k]!=b[k]});c['tracks']={k:v for k,v in u['tracks'].items() if k in H}
+ return new,lost,left
+def carry(h,P,X,old):
+ """brings the user's changes over from the former version of the mod"""
+ import tempfile
+ B=box(h['id']);f=old/'project.json';U=json.loads(f.read_text(encoding='utf8')) if f.exists() else None;T=Path(tempfile.mkdtemp())
+ try:Q,Y,_=(pieces if h['kind']=='pieces' else spine)(h,(old/'original',None),T/'img')
+ finally:shutil.rmtree(T,ignore_errors=True)
+ def size(q,p):
+  try:v,w=(Image.open(d/n).size for d,n in((old/'img',q),(B/'img',p)));return v[0]/w[0],v[1]/w[1]
+  except OSError:return 1,1
+ a,b=((Z.get('raw') or {}).get('animations',{}) for Z in(Y,X));new,lost,left=merge(P,U or Q,Q,[n for n in a if a[n]!=b.get(n)],size)
+ if U:
+  for F in P['forms'].values():
+   for p in F['parts']+F.get('gone',[]):
+    if not (B/'img'/p['img']).exists():shutil.copy2(old/'img'/p['img'],B/'img'/p['img'])
+  save(h,P)
+ (B/'fresh.json').write_text(json.dumps(new,ensure_ascii=False),encoding='utf8');return dict(kept=bool(U),lost=lost,left=left,folder=old.name)
+def fresh(i):
+ try:return json.loads((box(i)/'fresh.json').read_text(encoding='utf8'))
+ except Exception:return []
+def looked(i,n):
+ L=fresh(i)
+ if n in L:L.remove(n);(box(i)/'fresh.json').write_text(json.dumps(L,ensure_ascii=False),encoding='utf8')
 # ---------- for the server ----------
 def load(h):
- P,X,new=(pieces if h['kind']=='pieces' else spine)(h);f=box(h['id'])/'project.json';cur=json.loads(f.read_text(encoding='utf8')) if f.exists() else P
- return dict(project=cur,default=P,images=sorted(q.name for q in (box(h['id'])/'img').glob('*.png') if not q.name.startswith('fx_')),extra=dict(X,updated=new))
+ P,X,old=(pieces if h['kind']=='pieces' else spine)(h);f=box(h['id'])/'project.json';up=None
+ if old:
+  try:up=carry(h,json.loads(json.dumps(P)),X,old)
+  except Exception as e:up=dict(kept=False,lost=[],left=[],folder=old.name,error=str(e));f.unlink(missing_ok=True) # the author's look; the former changes stay in their folder
+ names={p['name'] for F in P['forms'].values() for p in F['parts']};cur=json.loads(f.read_text(encoding='utf8')) if f.exists() else P
+ return dict(project=cur,default=P,images=sorted(q.name for q in (box(h['id'])/'img').glob('*.png') if not q.name.startswith('fx_')),extra=dict(X,updated=up,fresh=[n for n in fresh(h['id']) if n in names]))
 def save(h,P):
  assert P.get('version')==1 and P.get('hero')==h['id'] and P['forms'],'Невідомий формат проєкту';B=box(h['id']);f=B/'project.json'
  if f.exists():(B/'backups').mkdir(exist_ok=True);shutil.copy2(f,B/'backups'/time.strftime('%Y-%m-%d_%H-%M-%S.json'))
  for old in sorted((B/'backups').glob('*.json'))[:-40]:old.unlink()
  t=f.with_suffix('.tmp');t.write_text(json.dumps(P,ensure_ascii=False,separators=(',',':')),encoding='utf8');os.replace(t,f)
 def install(h,d):
- save(h,d['project']);bake_pieces(h,d['project']) if h['kind']=='pieces' else bake_spine(h,d['skeleton'])
+ save(h,d['project']);bake_pieces(h,d['project']) if h['kind']=='pieces' else bake_spine(h,d['skeleton'],d['project'])

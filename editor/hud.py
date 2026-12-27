@@ -33,10 +33,29 @@ def rows(d):
   for x in g:
    for p in x['props']:yield f'{pre}{x["id"]}.{p["key"]}',p
 def pics(d):return {x['id']:x['pic'] for x in d['items'] if x.get('pic')}
+# ---------- elements added by the user and author's elements taken out ----------
+MINE=re.compile(r'u[1-9][0-9]{0,2}')
+def words(s,n):return ''.join(c for c in s if c.isprintable() and ord(c)<0x10000)[:n] if isinstance(s,str) else ''
+def added(d,X):
+ """(the user's elements that the mod can draw, how many cannot be read)"""
+ A=d.get('add');L=X.get('added');L=L if isinstance(L,list) else []
+ if not A:return [],len(L)
+ K={k['id'] for k in A['kinds']};B={''}|{x['id'] for x in d['items'] if x['kind']=='box'};N=pics(d);o=[];bad=0
+ for a in L:
+  if not isinstance(a,dict) or not isinstance(a.get('id'),str) or not MINE.fullmatch(a['id']) or a.get('kind') not in K or a.get('on','') not in B or a.get('to','') not in B or any(q['id']==a['id'] for q in o) or len(o)>=A['max']:bad+=1;continue
+  q=dict(id=a['id'],kind=a['kind'],name=words(a.get('name'),40).strip() or 'Елемент',on=a.get('on',''))
+  if a['kind']=='hose':q['to']=a.get('to','')
+  if a['kind']=='pic' and a.get('like') in N:q['like']=a['like']
+  if a['kind']=='text':q['text']=words(a.get('text'),A['text'])
+  o.append(q)
+ return o,bad
+def removed(d,X):
+ L=X.get('removed');L=L if isinstance(L,list) else [];N={x['id'] for x in d['items']} if d.get('add') else set();o=[i for i in dict.fromkeys(x for x in L if isinstance(x,str)) if i in N];return o,len(L)-len(o)
 def clean(d,X):
  """only known names, numbers inside the limits, nothing equal to the default. Returns (document, how much was dropped)"""
  assert isinstance(X,dict) and X.get('format')==1,'Невідомий формат файлу інтерфейсу.';assert X.get('hero') in(None,d['hero']),'Цей інтерфейс для іншого героя.'
- R=dict(rows(d));o={};bad=0;V=X.get('values') if isinstance(X.get('values'),dict) else {}
+ R=dict(rows(d));A,bad=added(d,X);G,n=removed(d,X);bad+=n;o={};V=X.get('values') if isinstance(X.get('values'),dict) else {}
+ for a in A:R.update({f'{a["id"]}.{p["key"]}':p for k in d['add']['kinds'] if k['id']==a['kind'] for p in k['props']})
  for k,v in V.items():
   p=R.get(k)
   if p and 'color' in p and isinstance(v,str) and HEX.fullmatch(v):
@@ -45,11 +64,11 @@ def clean(d,X):
    v=round(min(p['max'],max(p['min'],v)),4)
    if v!=p['def']:o[k]=int(v) if v==int(v) else v
   else:bad+=1
- P=X.get('pics') if isinstance(X.get('pics'),dict) else {};N=pics(d);q={}
+ P=X.get('pics') if isinstance(X.get('pics'),dict) else {};N=set(pics(d))|{a['id'] for a in A if a['kind']=='pic'};q={}
  for k,v in P.items():
   if k in N and isinstance(v,str) and re.fullmatch(r'[0-9a-f]{20}',v):q[k]=v
   else:bad+=1
- return dict(format=1,hero=d['hero'],values=o,pics=q),bad
+ return dict(format=1,hero=d['hero'],values=o,pics=q,added=A,removed=G),bad
 # ---------- the user's look, kept by the studio ----------
 def box(h):return foreign.box(h)/'interface'
 def own(h,x):assert re.fullmatch(r'[0-9a-f]{20}',x),'Немає малюнка.';return box(h)/'img'/f'{x}.png'
@@ -70,6 +89,20 @@ def current(h,d):
  except Exception:
   shutil.copy2(f,f.with_name(time.strftime('broken-%Y-%m-%d_%H-%M-%S.json')));X=clean(d,dict(format=1))[0]
  X['pics']={k:v for k,v in X['pics'].items() if own(h,v).exists()};return X
+def fresh(h,d):
+ """(elements the mod has got since the user looked last, names of those it has lost)"""
+ f=box(h)/'seen.json';now={**{x['id']:x['name'] for x in d['items']},**{'a.'+x['id']:x['name'] for x in d['anims']}}
+ try:S=store.read(f);old=dict(S['known']);new=[i for i in S['fresh'] if i in now]
+ except Exception: # the first versions kept no list; a look saved by them was made when there were no supports yet
+  old={k:v for k,v in now.items() if not((box(h)/'current.json').exists() and any(x['id']==k and x['kind']=='stay' for x in d['items']))};new=[]
+ lost=[v for k,v in old.items() if k not in now];new+=[i for i in now if i not in old and i not in new]
+ if lost and (box(h)/'current.json').exists():shutil.copy2(box(h)/'current.json',box(h)/time.strftime('before-%Y-%m-%d_%H-%M-%S.json'))
+ S=dict(known=now,fresh=new)
+ if not f.exists() or store.read(f)!=S:box(h).mkdir(parents=True,exist_ok=True);store.write(f,S)
+ return new,lost
+def looked(h,i):
+ f=box(h)/'seen.json';S=store.read(f)
+ if S and i in S['fresh']:S['fresh'].remove(i);store.write(f,S)
 def save(h,X):d=need(h);X,_=clean(d,X);write(h,'current.json',X);return X
 def variants(h,d):
  try:return {n:clean(d,v)[0] for n,v in (store.read(box(h)/'variants.json') or {}).items()}
@@ -89,7 +122,7 @@ def picture(h,b):
 def author(h,item):
  d=need(h);f,ix,_=package(h);n=pics(d).get(item);assert n and re.fullmatch(r'\w+',n),'Немає малюнка.';return store.png(foreign.ctex(foreign.get(f,ix,f'{d["tex"]}{n}.ctex')))
 # ---------- the game ----------
-def files(h,X):return json.dumps(dict(format=1,hero=X['hero'],values=X['values'],pics=sorted(X['pics'])),ensure_ascii=False,indent=1).encode(),{k:own(h,v).read_bytes() for k,v in X['pics'].items()}
+def files(h,X):return json.dumps(dict(format=1,hero=X['hero'],values=X['values'],pics=sorted(X['pics']),**{k:X[k] for k in('added','removed') if X.get(k)}),ensure_ascii=False,indent=1).encode(),{k:own(h,v).read_bytes() for k,v in X['pics'].items()}
 def installed(h):
  D=folder(h);f=D/'interface.hud'
  return (f.read_bytes(),{q.stem:q.read_bytes() for q in (D/'interface').glob('*.png')} if (D/'interface').is_dir() else {}) if f.exists() else None
@@ -111,7 +144,7 @@ def apply(h,X):
  d=need(h);X=save(h,X);a=files(h,X);D=folder(h)
  if status(h,X)=='same':return X
  put_away(h)
- if not X['values'] and not X['pics']:return X
+ if not any(X[k] for k in('values','pics','added','removed')):return X
  if a[1]:(D/'interface').mkdir(exist_ok=True)
  for k,v in a[1].items():(D/'interface'/f'{k}.png').write_bytes(v)
  t=D/'interface.new';t.write_bytes(a[0]);os.replace(t,D/'interface.hud');return X # last: until then the mod shows the author's look
@@ -127,12 +160,14 @@ def unpack(h,b):
  if b[:2]==b'PK':
   try:z=zipfile.ZipFile(io.BytesIO(b));N=[n for n in z.infolist() if not n.is_dir()]
   except Exception:raise AssertionError('Архів пошкоджено.')
-  assert len(N)<40 and sum(n.file_size for n in N)<100<<20,'Архів завеликий.';t=next((n for n in N if n.filename=='interface.hud'),None);assert t and t.file_size<1<<18,'У архіві немає файлу interface.hud.';text=z.read(t)
+  assert len(N)<80 and sum(n.file_size for n in N)<100<<20,'Архів завеликий.';t=next((n for n in N if n.filename=='interface.hud'),None);assert t and t.file_size<1<<18,'У архіві немає файлу interface.hud.';text=z.read(t)
+  try:mine={a['id'] for a in added(d,json.loads(text))[0]}
+  except Exception:mine=set()
   for n in N:
    m=re.fullmatch(r'interface/([a-z0-9]+)\.png',n.filename)
-   if m and m[1] in pics(d):P[m[1]]=picture(h,z.read(n))['id']
+   if m and (m[1] in pics(d) or m[1] in mine):P[m[1]]=picture(h,z.read(n))['id']
  else:text=b
  try:X=json.loads(text)
  except Exception:raise AssertionError('Це не файл інтерфейсу.')
  assert isinstance(X,dict),'Це не файл інтерфейсу.';want=X.get('pics') if isinstance(X.get('pics'),list) else [];X['pics']={k:P[k] for k in want if isinstance(k,str) and k in P};X,bad=clean(d,X);return dict(doc=X,dropped=bad+len(want)-len(X['pics']))
-def data(h):d=need(h);X=current(h,d);return dict(desc=d,doc=X,variants=variants(h,d),status=status(h,X))
+def data(h):d=need(h);new,lost=fresh(h,d);X=current(h,d);return dict(desc=d,doc=X,fresh=new,lost=lost,variants=variants(h,d),status=status(h,X))

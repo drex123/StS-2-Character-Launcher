@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
 import store,mod,rig,art,text,foreign,update,quiet,hud
 from store import HOME,GAMEDATA
-VERSION='1.2.1';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
+VERSION='1.3.0';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
 ORIGINALS=('IRONCLAD','SILENT','DEFECT','REGENT','NECROBINDER')
 def point():
  g=store.game();foreign.MODS=(g/'mods') if g else HOME/'no-game';foreign.STORE=HOME/'mods'
@@ -242,7 +242,8 @@ class H(BaseHTTPRequestHandler):
    if m:f=store.sound_file(i,m[1]);return self.out(200,store.wav(f.read_bytes()),'audio/wav') if f.exists() else self.out(404,{})
   else:
    point()
-   if p=='/data':H_=foreign.hero(h);return self.out(200,dict(foreign.load(H_),hero=H_,heroes=[]))
+   if p=='/data':
+    with LOCK:H_=foreign.hero(h);return self.out(200,dict(foreign.load(H_),hero=H_,heroes=[]))
    m=re.fullmatch(r'/img/([^/]+)/([\w\-. ]+\.png)',p)
    if m:return self.file(foreign.box(m[1])/'img'/m[2],'image/png')
   self.out(404,dict(error='Немає файлу.'))
@@ -261,6 +262,7 @@ class H(BaseHTTPRequestHandler):
     if p=='/save':store.save_rig(i,self.js());return self.out(200,{})
     if p=='/install':store.save_rig(i,self.js());mod.install(i);return self.out(200,{})
    else:
+    if p=='/seen':foreign.looked(h,self.q.get('name',''));return self.out(200,{})
     point();H_=foreign.hero(h)
     if p=='/save':foreign.save(H_,self.js());return self.out(200,{})
     store.closed()
@@ -270,7 +272,8 @@ class H(BaseHTTPRequestHandler):
  # ---------- fight interface ----------
  def hud_get(self,p):
   point();h=self.q.get('hero','')
-  if p=='/data':return self.out(200,hud.data(h))
+  if p=='/data':
+   with LOCK:return self.out(200,hud.data(h))
   m=re.fullmatch(r'/(pic|own)/([a-z0-9]+)',p)
   if m:return self.out(200,hud.author(h,m[2]),'image/png') if m[1]=='pic' else self.file(hud.own(h,m[2]),'image/png')
   self.out(404,dict(error='Немає файлу.'))
@@ -279,6 +282,7 @@ class H(BaseHTTPRequestHandler):
    point();h=self.q.get('hero','')
    if p=='/pic':return self.out(200,hud.picture(h,self.body))
    if p=='/import':return self.out(200,hud.unpack(h,self.body))
+   if p=='/seen':hud.looked(h,self.q.get('id',''));return self.out(200,{})
    X=self.js()
    if p=='/save':X=hud.save(h,X);return self.out(200,dict(status=hud.status(h,X)))
    if p=='/variant':return self.out(200,hud.variant(h,self.q['name'],X))
