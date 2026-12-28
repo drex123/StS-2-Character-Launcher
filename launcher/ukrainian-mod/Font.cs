@@ -99,6 +99,8 @@ static class Fonts
         try
         {
             var now = control.GetThemeFont(themeFontName); if (now == null) return true;
+            // Native Kreon keeps the outlined question mark clean on unknown cards.
+            if (control.Name.ToString() == "EnergyLabel") return false;
             if (!Made.TryGetValue((now, fontType), out var font))
             {
                 font = Localize(now, fontType);
