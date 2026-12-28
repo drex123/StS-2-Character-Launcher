@@ -93,8 +93,8 @@ namespace Sts2Launcher
         /// <summary>The player turns one way on or off; the other stays as it is.</summary>
         public Task Turn(string way, bool on, Action<string, double> say) => way == Mod ? Set(on, null, true, say) : Set(null, on, true, say);
 
-        /// <summary>"roboto" or "" (Vatra Slab); works from the next start with mods.</summary>
-        public string Font => Memory.font == "roboto" ? "roboto" : "";
+        /// <summary>"roboto", "vatra2" (Vatra Slab with the gaps of the launcher) or "" (Vatra Slab with the gaps of the game); works from the next start with mods.</summary>
+        public string Font => Memory.font == "roboto" || Memory.font == "vatra2" ? Memory.font : "";
         public async Task PickFont(string font, Action<string, double> say)
         {
             var m = Memory; m.font = font; Remember(m);

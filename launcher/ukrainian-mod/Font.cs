@@ -11,7 +11,8 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
 // Keep each control’s spacing on the font that actually draws Ukrainian. The same source goes into both mods, each for its own language only:
 // UkrainianLanguage.dll ("ukr") and UkrainianFont.dll (REPLACE: "rus" with Ukrainian texts put in its place).
-// Two looks, picked in the launcher (user://launcher-ukrainian.json, "font"): Vatra Slab draws everything instead of Kreon; with "roboto" Kreon stays and Roboto Slab adds the Cyrillic letters.
+// Three looks, picked in the launcher (user://launcher-ukrainian.json, "font"): Vatra Slab draws everything instead of Kreon; with "roboto" Kreon stays and Roboto Slab adds the Cyrillic letters;
+// "vatra2" is Vatra Slab without the 1 to 3 pixels that the game's themes add after every Kreon letter: the gaps are those drawn in the font, as in the launcher.
 #if REPLACE
 namespace UkrainianFont;
 
@@ -45,7 +46,7 @@ static class Fonts
     static readonly Dictionary<(Font, FontType), Font> Made = new();
     static readonly Dictionary<bool, FontFile> Loaded = new();
     static bool _failed;
-    static readonly bool Roboto = Picked() == "roboto";
+    static readonly bool Roboto = Picked() == "roboto", Tight = Picked() == "vatra2";
 
     static string Picked()
     {
@@ -79,7 +80,7 @@ static class Fonts
         if (original is not FontVariation layer || layer.BaseFont == null) return face;
         var copy = (FontVariation)layer.Duplicate();
         copy.BaseFont = WithFace(layer.BaseFont, face);
-        copy.SetSpacing(TextServer.SpacingType.Glyph, layer.GetSpacing(TextServer.SpacingType.Glyph));
+        copy.SetSpacing(TextServer.SpacingType.Glyph, Tight ? 0 : layer.GetSpacing(TextServer.SpacingType.Glyph));
         return copy;
     }
 
@@ -100,6 +101,7 @@ static class Fonts
         // Other faces keep their Latin glyphs. A bare fallback loses glyph spacing.
         var copy = original is FontVariation v ? (FontVariation)v.Duplicate() :
             new FontVariation { BaseFont = original };
+        if (Tight) copy.SetSpacing(TextServer.SpacingType.Glyph, 0);
         var fallbacks = new Godot.Collections.Array<Font> { WithFace(original, Slab(bold)) };
         foreach (var fallback in original.Fallbacks) fallbacks.Add(fallback);
         copy.Fallbacks = fallbacks;

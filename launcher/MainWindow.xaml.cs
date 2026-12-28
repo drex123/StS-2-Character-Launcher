@@ -68,9 +68,9 @@ namespace Sts2Launcher
                 var text = Small(o[2]); text.TextWrapping = TextWrapping.Wrap; var c = new CheckBox { Tag = o[0], Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Content = Stack(Line(o[1], 14.5), text) }; AutomationProperties.SetName(c, "Український переклад: " + o[1]);
                 c.Click += async (s, e) => await TurnUkrainian(o[0], c.IsChecked == true); UaList.Children.Add(c);
             }
-            foreach (var f in new[] { new[] { "roboto", "Roboto Slab" }, new[] { "", "Vatra Slab" } }) // each name in its own letters
+            foreach (var f in new[] { new[] { "roboto", "Roboto Slab" }, new[] { "", "Vatra Slab" }, new[] { "vatra2", "Vatra Slab v2" } }) // each name in its own letters
             {
-                var r = new RadioButton { Tag = f[0], GroupName = "font", FontSize = 15, Margin = new Thickness(0, 0, 8, 0), FontFamily = new FontFamily(new Uri("pack://application:,,,/STS2-Launcher;component/ukrainian-mod/fonts/"), "./#" + f[1]), Content = f[1] + " · Їжак" }; AutomationProperties.SetName(r, "Шрифт: " + f[1]);
+                var r = new RadioButton { Tag = f[0], GroupName = "font", FontSize = 15, Margin = new Thickness(0, 0, 8, 0), FontFamily = new FontFamily(new Uri("pack://application:,,,/STS2-Launcher;component/ukrainian-mod/fonts/"), "./#" + f[1].Replace(" v2", "")), Content = f[1] + " · Їжак" }; AutomationProperties.SetName(r, "Шрифт: " + f[1]); if (f[0] == "vatra2") r.ToolTip = "Проміжки між буквами, як у лаунчері";
                 r.Click += async (s, e) => await Work(() => L.Ukr.PickFont(f[0], Say), "Шрифт " + f[1] + " буде з наступного запуску гри"); FontList.Children.Add(r);
             }
             foreach (var d in DriverList)
@@ -401,12 +401,12 @@ namespace Sts2Launcher
         }
         void ShowPublish(object s, RoutedEventArgs e) { TakeSettings(); new PublishWindow(L) { Owner = this }.ShowDialog(); }
 
-        // --ukrainian mod|replace|both|off: pick the translation; --font roboto|vatra; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
+        // --ukrainian mod|replace|both|off: pick the translation; --font roboto|vatra|vatra2; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
         async Task Script()
         {
             int i;
             if ((i = Array.IndexOf(_args, "--ukrainian")) >= 0) foreach (var w in new[] { Ukrainian.Mod, Ukrainian.Replace }) { bool on = _args[i + 1] == w || _args[i + 1] == "both"; if (L.Ukr.Has(w) != on) await TurnUkrainian(w, on); }
-            if ((i = Array.IndexOf(_args, "--font")) >= 0) { await Work(() => L.Ukr.PickFont(_args[i + 1] == "roboto" ? "roboto" : "", Say), "font"); DrawUkrainian(); }
+            if ((i = Array.IndexOf(_args, "--font")) >= 0) { await Work(() => L.Ukr.PickFont(_args[i + 1] == "roboto" || _args[i + 1] == "vatra2" ? _args[i + 1] : "", Say), "font"); DrawUkrainian(); }
             if (_args.Contains("--apply")) await Work(Prepare, "applied");
             if ((i = Array.IndexOf(_args, "--shot")) >= 0)
             {
