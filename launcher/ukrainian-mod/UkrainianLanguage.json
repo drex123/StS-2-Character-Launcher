@@ -3,7 +3,7 @@
   "name": "Українська мова",
   "author": "drex123; переклад на основі роботи mikroarhitektura (CC BY 4.0)",
   "description": "Додає окрему мову «Українська» в налаштування гри. На правила гри не впливає.",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": false,

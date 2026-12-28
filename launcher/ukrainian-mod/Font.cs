@@ -12,7 +12,8 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 // Keep each control’s spacing on the font that actually draws Ukrainian. The same source goes into both mods, each for its own language only:
 // UkrainianLanguage.dll ("ukr") and UkrainianFont.dll (REPLACE: "rus" with Ukrainian texts put in its place).
 // Three looks, picked in the launcher (user://launcher-ukrainian.json, "font"): Vatra Slab draws everything instead of Kreon; with "roboto" Kreon stays and Roboto Slab adds the Cyrillic letters;
-// "vatra2" is Vatra Slab without the 1 to 3 pixels that the game's themes add after every Kreon letter: the gaps are those drawn in the font, as in the launcher.
+// "vatra2" looks as Vatra Slab does in the launcher: its own files (fonts/v2.py) with steps that match the size at which the game draws the letters,
+// none of the fixed pixels that the game's themes add after every letter, and bold card titles.
 #if REPLACE
 namespace UkrainianFont;
 
@@ -43,7 +44,7 @@ static class Fonts
 #else
     const string Lang = "ukr";
 #endif
-    static readonly Dictionary<(Font, FontType), Font> Made = new();
+    static readonly Dictionary<(Font, FontType, bool), Font> Made = new();
     static readonly Dictionary<bool, FontFile> Loaded = new();
     static bool _failed;
     static readonly bool Roboto = Picked() == "roboto", Tight = Picked() == "vatra2";
@@ -61,7 +62,7 @@ static class Fonts
 
     internal static byte[] Data(bool bold)
     {
-        using var s = typeof(Fonts).Assembly.GetManifestResourceStream((Roboto ? "roboto-" : "vatra-") + (bold ? "bold" : "regular")); var b = new byte[s.Length]; s.ReadExactly(b); return b;
+        using var s = typeof(Fonts).Assembly.GetManifestResourceStream((Roboto ? "roboto-" : Tight ? "vatra2-" : "vatra-") + (bold ? "bold" : "regular")); var b = new byte[s.Length]; s.ReadExactly(b); return b;
     }
     static FontFile Slab(bool bold)
     {
@@ -84,14 +85,14 @@ static class Fonts
         return copy;
     }
 
-    static Font Localize(Font original, FontType type)
+    static Font Localize(Font original, FontType type, bool title)
     {
         var face = original;
         while (face is FontVariation layer && layer.BaseFont != null) face = layer.BaseFont;
         var path = face.ResourcePath ?? "";
         // Spectral Bold already covers Ukrainian. Keep its native outlines and tracking.
         if (path.EndsWith("/spectral_bold.ttf", StringComparison.OrdinalIgnoreCase)) return original;
-        bool bold = type == FontType.Bold || face.GetFontWeight() >= 600 ||
+        bool bold = title || type == FontType.Bold || face.GetFontWeight() >= 600 ||
                     path.IndexOf("bold", StringComparison.OrdinalIgnoreCase) >= 0;
         if (!Roboto && (path.IndexOf("kreon_", StringComparison.OrdinalIgnoreCase) >= 0 ||
             string.Equals(face.GetFontName(), "Kreon", StringComparison.OrdinalIgnoreCase)))
@@ -116,10 +117,11 @@ static class Fonts
             var now = control.GetThemeFont(themeFontName); if (now == null) return true;
             // Native Kreon keeps the outlined question mark clean on unknown cards.
             if (control.Name.ToString() == "EnergyLabel") return false;
-            if (!Made.TryGetValue((now, fontType), out var font))
+            bool title = Tight && control.Name.ToString() == "TitleLabel" && control.GetParent()?.Name.ToString() == "CardContainer";
+            if (!Made.TryGetValue((now, fontType, title), out var font))
             {
-                font = Localize(now, fontType);
-                Made[(now, fontType)] = Made[(font, fontType)] = font;
+                font = Localize(now, fontType, title);
+                Made[(now, fontType, title)] = Made[(font, fontType, title)] = font;
             }
             if (font != now) control.AddThemeFontOverride(themeFontName, font);
             return false;
