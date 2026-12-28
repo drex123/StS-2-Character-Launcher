@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
 import store,mod,rig,art,text,foreign,update,quiet,hud
 from store import HOME,GAMEDATA
-VERSION='1.3.2';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
+VERSION='1.4.0';PORT=int(os.environ.get('HEROSTUDIO_PORT',8770));WEB=store.SRC/'web';LOCK=threading.RLock();EXPORT='HeroKitExport'
 ORIGINALS=('IRONCLAD','SILENT','DEFECT','REGENT','NECROBINDER')
 def point():
  g=store.game();foreign.MODS=(g/'mods') if g else HOME/'no-game';foreign.STORE=HOME/'mods'
@@ -246,6 +246,8 @@ class H(BaseHTTPRequestHandler):
     with LOCK:H_=foreign.hero(h);return self.out(200,dict(foreign.load(H_),hero=H_,heroes=[]))
    m=re.fullmatch(r'/img/([^/]+)/([\w\-. ]+\.png)',p)
    if m:return self.file(foreign.box(m[1])/'img'/m[2],'image/png')
+   m=re.fullmatch(r'/sfx/([\w\-]+)',p)
+   if m:q=foreign.sound(foreign.hero(h),m[1]);return self.out(200,*q) if q else self.out(404,{})
   self.out(404,dict(error='Немає файлу.'))
  def rig_post(self,p):
   h=self.q.get('hero','')

@@ -337,7 +337,43 @@ def load(h):
   try:up=carry(h,json.loads(json.dumps(P)),X,old)
   except Exception as e:up=dict(kept=False,lost=[],left=[],folder=old.name,error=str(e));f.unlink(missing_ok=True) # the author's look; the former changes stay in their folder
  names={p['name'] for F in P['forms'].values() for p in F['parts']};cur=json.loads(f.read_text(encoding='utf8')) if f.exists() else P
- return dict(project=cur,default=P,images=sorted(q.name for q in (box(h['id'])/'img').glob('*.png') if not q.name.startswith('fx_')),extra=dict(X,updated=up,fresh=[n for n in fresh(h['id']) if n in names]))
+ try:snd=cues(h,cur['clips'])
+ except Exception as e:print('sounds:',e);snd=dict(clips={},exact=False)
+ return dict(project=cur,default=P,images=sorted(q.name for q in (box(h['id'])/'img').glob('*.png') if not q.name.startswith('fx_')),extra=dict(X,cues=snd,updated=up,fresh=[n for n in fresh(h['id']) if n in names]))
+# ---------- sounds of the hero: read from the mod, never copied or changed ----------
+SOUND={'.pcm':'audio/wav','.wav':'audio/wav','.ogg':'audio/ogg','.mp3':'audio/mpeg'}
+def sound_files(h):
+ """name -> (package, path in it)"""
+ o={}
+ for f in sorted((MODS/h['id']).glob('*.pck')):
+  for p in pck(f):
+   q=Path(p)
+   if q.suffix in SOUND and re.fullmatch(r'[\w\-]{1,60}',q.stem) and 'sfx' in q.parts:o.setdefault(q.stem,(f,p))
+ return o
+def cues(h,clips):
+ """when which sound plays. The mod says it itself in <Id>/sounds.json: clips: {animation: [{at, files, volume, skip, on}]}; without that file the sounds are matched with the animations by name"""
+ S=sound_files(h);num=lambda v,d,a,b:min(b,max(a,float(v))) if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) else d
+ for f in sorted((MODS/h['id']).glob('*.pck')):
+  ix=pck(f);p=next((p for p in ix if p.count('/')==1 and p.endswith('/sounds.json')),None)
+  if not p:continue
+  o={}
+  for c,L in json.loads(get(f,ix,p).decode('utf-8-sig')).get('clips',{}).items():
+   for q in L:
+    n=[x for x in q.get('files') or [q.get('sound')] if x in S]
+    if n:o.setdefault(c,[]).append(dict(at=num(q.get('at'),0,0,600),name=str(q.get('sound') or n[0]),files=n,volume=num(q.get('volume'),1,0,1),skip=num(q.get('skip'),0,0,60),on=str(q.get('on') or 'move')))
+  return dict(clips=o,exact=True)
+ o={}
+ for c in clips:
+  k=re.sub(r'(_b)?(_loop)?(_b)?$','',c);b=c.endswith('_b')
+  e=k.split('_')[-1] # attack_heavy -> heavy
+  for w in ([k+'b',e+'b'] if b else [])+[k,dict(die='death').get(k,k),e]:
+   n=[x for x in S if re.fullmatch(re.escape(w)+r'\d*',x)]
+   if n:o[c]=[dict(at=0,name=w,files=sorted(n),volume=1,skip=0,on='game' if 'loop' in c else 'move')];break
+ return dict(clips=o,exact=False)
+def sound(h,n):
+ q=sound_files(h).get(n)
+ if not q:return None
+ import store;f,p=q;b=get(f,pck(f),p);e=Path(p).suffix;return (store.wav(b) if e=='.pcm' else b),SOUND[e]
 def save(h,P):
  assert P.get('version')==1 and P.get('hero')==h['id'] and P['forms'],'Невідомий формат проєкту';B=box(h['id']);f=B/'project.json'
  if f.exists():(B/'backups').mkdir(exist_ok=True);shutil.copy2(f,B/'backups'/time.strftime('%Y-%m-%d_%H-%M-%S.json'))
