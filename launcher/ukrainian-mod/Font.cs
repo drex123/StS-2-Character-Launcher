@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
 // Keep each control’s spacing on the font that actually draws Ukrainian. The same source goes into both mods, each for its own language only:
 // UkrainianLanguage.dll ("ukr") and UkrainianFont.dll (REPLACE: "rus" with Ukrainian texts put in its place).
+// Two looks, picked in the launcher (user://launcher-ukrainian.json, "font"): Vatra Slab draws everything instead of Kreon; with "roboto" Kreon stays and Roboto Slab adds the Cyrillic letters.
 #if REPLACE
 namespace UkrainianFont;
 
@@ -44,10 +45,22 @@ static class Fonts
     static readonly Dictionary<(Font, FontType), Font> Made = new();
     static readonly Dictionary<bool, FontFile> Loaded = new();
     static bool _failed;
+    static readonly bool Roboto = Picked() == "roboto";
+
+    static string Picked()
+    {
+        try
+        {
+            var file = ProjectSettings.GlobalizePath("user://launcher-ukrainian.json"); if (!File.Exists(file)) return "";
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+            return json.RootElement.TryGetProperty("font", out var font) ? font.GetString() ?? "" : "";
+        }
+        catch (Exception) { return ""; }
+    }
 
     internal static byte[] Data(bool bold)
     {
-        using var s = typeof(Fonts).Assembly.GetManifestResourceStream(bold ? "bold" : "regular"); var b = new byte[s.Length]; s.ReadExactly(b); return b;
+        using var s = typeof(Fonts).Assembly.GetManifestResourceStream((Roboto ? "roboto-" : "vatra-") + (bold ? "bold" : "regular")); var b = new byte[s.Length]; s.ReadExactly(b); return b;
     }
     static FontFile Slab(bool bold)
     {
@@ -79,8 +92,8 @@ static class Fonts
         if (path.EndsWith("/spectral_bold.ttf", StringComparison.OrdinalIgnoreCase)) return original;
         bool bold = type == FontType.Bold || face.GetFontWeight() >= 600 ||
                     path.IndexOf("bold", StringComparison.OrdinalIgnoreCase) >= 0;
-        if (path.IndexOf("kreon_", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            string.Equals(face.GetFontName(), "Kreon", StringComparison.OrdinalIgnoreCase))
+        if (!Roboto && (path.IndexOf("kreon_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            string.Equals(face.GetFontName(), "Kreon", StringComparison.OrdinalIgnoreCase)))
             return WithFace(original, Slab(bold));
 
         if (face.HasChar('Ї') && face.HasChar('ґ') && face.HasChar('є')) return original;
