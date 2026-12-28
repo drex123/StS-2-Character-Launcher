@@ -51,7 +51,7 @@
         <ScrollViewer x:Name="OptionsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False">
           <StackPanel Margin="38,18,28,24" MaxWidth="820">
             <TextBlock Style="{StaticResource H}" FontSize="26" Margin="0,0,0,4" Text="Що відкрити в грі з модами"/>
-            <TextBlock Style="{StaticResource Small}" Margin="0,0,0,18" Text="Збережений прогрес не змінюється. У кооперативі в усіх мають бути однакові параметри."/>
+            <TextBlock Style="{StaticResource Small}" Margin="0,0,0,18" Text="Збережений прогрес не змінюється. У мережевій грі в усіх мають бути однакові параметри."/>
             <StackPanel x:Name="OptionList"/>
           </StackPanel>
         </ScrollViewer>

@@ -131,7 +131,7 @@ namespace Sts2Launcher
             var name = new TextBlock { Text = c.name.TrimEnd('+') + (up ? "+" : ""), FontSize = 18, FontWeight = FontWeights.Bold, Foreground = up ? GreenB : Brushes.White, TextWrapping = TextWrapping.NoWrap, Effect = Shade };
             Put(v, new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = name }, 36, 12, W - 66, 30);
             // type
-            var plate = new Border { CornerRadius = new CornerRadius(9), Background = edge, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(11, 1, 11, 2), Child = new TextBlock { Text = Words.Type(c.type) + (c.mp ? " · кооператив" : ""), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Dark } };
+            var plate = new Border { CornerRadius = new CornerRadius(9), Background = edge, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(11, 1, 11, 2), Child = new TextBlock { Text = Words.Type(c.type) + (c.mp ? " · мережева гра" : ""), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Dark } };
             Put(v, new Grid { Children = { plate } }, 0, 193, W);
             // costs
             if (c.cost != "") Put(v, new Grid { Children = { new Ellipse { Fill = _orb, Stroke = Dark, StrokeThickness = 2.5 }, new Ellipse { Margin = new Thickness(3), Stroke = Freeze(new SolidColorBrush(Color.FromArgb(110, 255, 255, 255))), StrokeThickness = 1 }, Number(up ? c.cost_up : c.cost, up && Less(c.cost_up, c.cost), 24) } }, -13, -11, 49, 49);
