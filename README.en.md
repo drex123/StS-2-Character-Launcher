@@ -11,9 +11,9 @@ The launcher and the studio have a Ukrainian interface, so this page gives the U
 <!-- characters -->
 | | Character | Version | Description |
 |---|---|---|---|
-| <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.7.0 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
-| <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.0 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Rounds are spent on shots. 86 cards, 9 relics, 3 potions. |
-| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.0 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
+| <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.7.2 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
+| <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.3 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions. |
+| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.1 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
 <!-- /characters -->
 
 ## How to play
@@ -155,7 +155,7 @@ To publish a new version, raise `Version` in `SeverynLauncher.csproj`, build the
 ## A new version of the translation
 
 ```
-python translation/build.py "<folder or ZIP>" --version 1.5.0 --game "<game folder>"
+python translation/build.py "<folder or ZIP>" --version 1.6.0 --game "<game folder>"
 ```
 
 It needs tables with the same names as in the game (`cards.json`, `relics.json` and so on), as a plain list of `"KEY": "text"`, in UTF-8. You can give only the changed files or texts: the rest is taken from the previous version. Plurals: `{Cards:plural(ru):карту|карти|карт}`. The command compares the texts with the game's English ones and writes nothing if there are errors: a broken file, unknown values in braces, unclosed tags or the wrong number of plural forms. With `--check` it only checks.
@@ -181,6 +181,10 @@ The sounds of shots, blows and steam are mixed from several sources:
 - the mod author's own sounds.
 
 The full list with links and changes (in Ukrainian): [characters/Kotlyar/SOUNDS.md](characters/Kotlyar/SOUNDS.md).
+
+## The Chainbearer's sounds
+
+All the sounds are original: the mod author made them for this hero with a sound generator and software synthesis. Details (in Ukrainian): [characters/Kaidannyk/SOUNDS.md](characters/Kaidannyk/SOUNDS.md).
 
 ---
 

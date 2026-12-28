@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 R=Path(__file__).resolve().parent.parent
 EN={'Kaidannyk':('The Chainbearer','A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions.'),
- 'Kotlyar':('The Boilermaker','Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Rounds are spent on shots. 86 cards, 9 relics, 3 potions.'),
+ 'Kotlyar':('The Boilermaker','Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions.'),
  'Severyn':('Severyn','A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions.')}
 a,b='<!-- characters -->','<!-- /characters -->';f=R/'README.en.md';t=f.read_text(encoding='utf8');i,j=t.index(a),t.index(b);rows=''
 for h in json.loads((R/'catalog.json').read_text(encoding='utf-8-sig'))['characters']:
