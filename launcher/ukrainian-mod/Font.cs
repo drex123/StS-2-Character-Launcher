@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Localization.Fonts;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
-// The game's own font with Vatra Slab for the Cyrillic letters. The same source goes into both mods, each for its own language only:
+// Keep each control’s spacing on the font that actually draws Ukrainian. The same source goes into both mods, each for its own language only:
 // UkrainianLanguage.dll ("ukr") and UkrainianFont.dll (REPLACE: "rus" with Ukrainian texts put in its place).
 #if REPLACE
 namespace UkrainianFont;
@@ -41,7 +41,7 @@ static class Fonts
 #else
     const string Lang = "ukr";
 #endif
-    static readonly Dictionary<Font, Font> Made = new();
+    static readonly Dictionary<(Font, FontType), Font> Made = new();
     static readonly Dictionary<bool, FontFile> Loaded = new();
     static bool _failed;
 
@@ -52,26 +52,57 @@ static class Fonts
     static FontFile Slab(bool bold)
     {
         if (Loaded.TryGetValue(bold, out var f)) return f;
-        var like = ResourceLoader.Load<FontFile>("res://fonts/kreon_regular.ttf"); // drawn in the same way as the game's own
+        var like = ResourceLoader.Load<FontFile>(bold ? "res://fonts/kreon_bold.ttf" : "res://fonts/kreon_regular.ttf"); // drawn in the same way as the game's own
         return Loaded[bold] = new FontFile
         {
             Data = Data(bold), Antialiasing = like.Antialiasing, Hinting = like.Hinting, GenerateMipmaps = like.GenerateMipmaps,
             MultichannelSignedDistanceField = like.MultichannelSignedDistanceField, MsdfSize = like.MsdfSize, MsdfPixelRange = like.MsdfPixelRange
         };
     }
-    /// <summary>False: done here. True: the game puts its usual Cyrillic font, also after any error.</summary>
+    // Shared themes can nest FontVariations. Preserve each layer without editing
+    // any resource that a different language or control may still be using.
+    static Font WithFace(Font original, Font face)
+    {
+        if (original is not FontVariation layer || layer.BaseFont == null) return face;
+        var copy = (FontVariation)layer.Duplicate();
+        copy.BaseFont = WithFace(layer.BaseFont, face);
+        copy.SetSpacing(TextServer.SpacingType.Glyph, layer.GetSpacing(TextServer.SpacingType.Glyph));
+        return copy;
+    }
+
+    static Font Localize(Font original, FontType type)
+    {
+        var face = original;
+        while (face is FontVariation layer && layer.BaseFont != null) face = layer.BaseFont;
+        var path = face.ResourcePath ?? "";
+        // Spectral Bold already covers Ukrainian. Keep its native outlines and tracking.
+        if (path.EndsWith("/spectral_bold.ttf", StringComparison.OrdinalIgnoreCase)) return original;
+        bool bold = type == FontType.Bold || face.GetFontWeight() >= 600 ||
+                    path.IndexOf("bold", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (path.IndexOf("kreon_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            string.Equals(face.GetFontName(), "Kreon", StringComparison.OrdinalIgnoreCase))
+            return WithFace(original, Slab(bold));
+
+        if (face.HasChar('Ї') && face.HasChar('ґ') && face.HasChar('є')) return original;
+        // Other faces keep their Latin glyphs. A bare fallback loses glyph spacing.
+        var copy = original is FontVariation v ? (FontVariation)v.Duplicate() :
+            new FontVariation { BaseFont = original };
+        var fallbacks = new Godot.Collections.Array<Font> { WithFace(original, Slab(bold)) };
+        foreach (var fallback in original.Fallbacks) fallbacks.Add(fallback);
+        copy.Fallbacks = fallbacks;
+        return copy;
+    }
+
     static bool Prefix(Control control, FontType fontType, StringName themeFontName)
     {
         if (_failed || LocManager.Instance?.Language != Lang) return true;
         try
         {
             var now = control.GetThemeFont(themeFontName); if (now == null) return true;
-            if (!Made.TryGetValue(now, out var font))
+            if (!Made.TryGetValue((now, fontType), out var font))
             {
-                var source = (now as FontVariation)?.BaseFont ?? now; if (source.HasChar('Ї') && source.HasChar('ґ') && source.HasChar('є')) return false;
-                bool bold = fontType == FontType.Bold || source.GetFontWeight() >= 600 || source.ResourcePath.Contains("bold");
-                var v = now is FontVariation old ? (FontVariation)old.Duplicate() : new FontVariation { BaseFont = now };
-                v.Fallbacks = new Godot.Collections.Array<Font> { Slab(bold) }; font = Made[now] = Made[v] = v;
+                font = Localize(now, fontType);
+                Made[(now, fontType)] = Made[(font, fontType)] = font;
             }
             if (font != now) control.AddThemeFontOverride(themeFontName, font);
             return false;
