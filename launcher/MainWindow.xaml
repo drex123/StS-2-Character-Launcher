@@ -75,7 +75,7 @@
             <TextBlock Style="{StaticResource H}" Text="Лаунчер"/>
             <CheckBox x:Name="SelfBox" Content="Автооновлення лаунчера (під час його запуску)" Margin="0,0,0,8"/>
             <TextBlock x:Name="SelfLine" Style="{StaticResource Small}"/>
-            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Roboto Slab (Apache 2.0)"/>
+            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Vatra Slab 1.5 (SIL OFL 1.1)"/>
           </StackPanel>
         </ScrollViewer>
         <Grid x:Name="HeroHost" Visibility="Collapsed"/>

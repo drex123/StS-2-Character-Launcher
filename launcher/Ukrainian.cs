@@ -130,7 +130,7 @@ namespace Sts2Launcher
                 var new_ = new UaMark { version = p?.R.version, game = p?.R.game };
                 if (mod == true)
                 {
-                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); Launcher.Embedded("RobotoSlab-LICENSE.txt", d); License(p, d);
+                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); Launcher.Embedded("VatraSlab-LICENSE.txt", d); License(p, d);
                     File.WriteAllText(Path.Combine(d, "texts.ua"), Json.Write(p.Texts)); File.WriteAllText(Path.Combine(d, MarkFile), Json.Write(new_)); moves.Add(new[] { d, ModDir });
                 }
                 if (replace == true)

@@ -7,5 +7,5 @@ refs=['System.Private.CoreLib','System.Runtime','System.Collections','netstandar
 csc=sorted(glob.glob(r'C:\Program Files\dotnet\sdk\*\Roslyn\bincore\csc.dll'),key=lambda p:[int(x) for x in p.split('sdk\\')[1].split('\\')[0].split('.') if x.isdigit()])[-1]
 out=here/('bin-test' if test else 'bin');out.mkdir(exist_ok=True)
 def build(name,source,*more):
- return subprocess.call(['dotnet',csc,'/nologo','/target:library','/nostdlib+','/optimize+','/langversion:latest','/nowarn:CS8632',f'/out:{out/(name+".dll")}']+[f'/reference:{game/(r+".dll")}' for r in refs if (game/(r+'.dll')).exists()]+[f'/resource:{here/"fonts"/"RobotoSlab-Regular.ttf"},regular',f'/resource:{here/"fonts"/"RobotoSlab-Bold.ttf"},bold']+[str(here/x) for x in source]+list(more))
+ return subprocess.call(['dotnet',csc,'/nologo','/target:library','/nostdlib+','/optimize+','/langversion:latest','/nowarn:CS8632',f'/out:{out/(name+".dll")}']+[f'/reference:{game/(r+".dll")}' for r in refs if (game/(r+'.dll')).exists()]+[f'/resource:{here/"fonts"/"VatraSlab-Regular.ttf"},regular',f'/resource:{here/"fonts"/"VatraSlab-Bold.ttf"},bold']+[str(here/x) for x in source]+list(more))
 sys.exit(build('UkrainianLanguage',['Ukrainian.cs','Font.cs']+(['Check.cs'] if test else [])) or build('UkrainianFont',['Font.cs'],'/define:REPLACE'))

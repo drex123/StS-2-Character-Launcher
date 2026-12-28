@@ -9,8 +9,8 @@
     <SolidColorBrush x:Key="Accent" Color="#E23B5E"/>
     <SolidColorBrush x:Key="Gold" Color="#EDBE62"/>
     <LinearGradientBrush x:Key="Hot" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#F0506F" Offset="0"/><GradientStop Color="#B81F48" Offset="1"/></LinearGradientBrush>
-    <FontFamily x:Key="Ui">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <FontFamily x:Key="Big">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="Ui">pack://application:,,,/STS2-Launcher;component/ukrainian-mod/fonts/#Vatra Slab, Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="Big">pack://application:,,,/STS2-Launcher;component/ukrainian-mod/fonts/#Vatra Slab, Segoe UI Variable Display, Segoe UI</FontFamily>
     <CubicEase x:Key="Out" EasingMode="EaseOut"/>
 
     <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>

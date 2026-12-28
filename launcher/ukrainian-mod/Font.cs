@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Localization.Fonts;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
-// The game's own font with Roboto Slab for the Cyrillic letters. The same source goes into both mods, each for its own language only:
+// The game's own font with Vatra Slab for the Cyrillic letters. The same source goes into both mods, each for its own language only:
 // UkrainianLanguage.dll ("ukr") and UkrainianFont.dll (REPLACE: "rus" with Ukrainian texts put in its place).
 #if REPLACE
 namespace UkrainianFont;

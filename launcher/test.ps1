@@ -78,7 +78,7 @@ public static class LookTest
         // the font mod that was put in by hand
         string hand = P("game", "mods", "UkrainianType", "UkrainianType.dll"), aside = P("game", "mods_off", ".previous", "UkrainianType", "UkrainianType.dll"); Action byHand = () => { Put(cards, B); Put(hand, "hand"); Put(P("game", "mods", "UkrainianType", "UkrainianType.json"), "{\"id\":\"UkrainianType\",\"version\":\"1\"}"); };
         l = Begin("rus"); byHand(); Is(l.Ukr.HasReplace && l.Ukr.State() == "" && Turn(l, "mod", true) && File.Exists(hand) && File.ReadAllText(cards) == B, "ua: hand-made font stays while the mod goes on"); Is(Turn(l, "replace", false) && !File.Exists(hand) && File.ReadAllText(aside) == "hand" && Now() == "ukr", "ua: goes away with the replacement, a copy stays");
-        Is(Turn(l, "replace", true) && !File.Exists(hand) && File.Exists(font) && File.ReadAllText(cards) == A && Go(l, true) == "rus" && Go(l, false) == "ukr", "ua: and our font comes with ours"); Is(File.Exists(Path.Combine(mod, "RobotoSlab-LICENSE.txt")), "ua: font licence");
+        Is(Turn(l, "replace", true) && !File.Exists(hand) && File.Exists(font) && File.ReadAllText(cards) == A && Go(l, true) == "rus" && Go(l, false) == "ukr", "ua: and our font comes with ours"); Is(File.Exists(Path.Combine(mod, "VatraSlab-LICENSE.txt")), "ua: font licence");
         l = Begin("rus"); byHand(); using (File.Open(hand, FileMode.Open, FileAccess.Read, FileShare.None)) Is(!Turn(l, "replace", false) && File.ReadAllText(cards) == B && !l.Ukr.Broken && Now() == "rus", "ua: a held font stops it, nothing changed");
 
         foreach (var way in new[] { "mod", "replace" })

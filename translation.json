@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "1.6.0",
+  "version": "1.6.1",
   "game": "0.115.0",
   "file": "translation/ukrainian.zip",
-  "sha256": "47f82e82fcc994abc6a9e663688fc9c5d82e3c1b107a6119740db5da1063762a",
-  "size": 363234,
+  "sha256": "6508e337e14b3cfdce661e2e8d1083e1200240727eb33dbf4bec0aec71943dd7",
+  "size": 279971,
   "author": "mikroarhitektura (CC BY 4.0), зі змінами",
   "link": "https://github.com/mikroarhitektura/sts2-ukrainian-localization"
 }
