@@ -23,7 +23,7 @@ def main(src):
  V=json.loads(json.dumps(J));dead=one.split('|')[0];V['slots']=[x for x in V['slots'] if x['name']!=dead];S=V['skins'][0]['attachments'];S.pop(dead)
  for a in V['animations'].values():a.get('slots',{}).pop(dead,None);a.pop('drawOrder',None)
  V['animations'][other]['bones'][next(iter(V['animations'][other]['bones']))]=dict(rotate=[dict(value=3)]);donor=N[4].split('|');V['slots'].append(dict(name='newthing',bone=root,attachment='new'));S['newthing']={'new':S[donor[0]][donor[1]]}
- p=next(k for k in ix if k.endswith('.spjson'));F.replace(F.box(i)/'original'/pk.name,pk,{p:json.dumps(V).encode()});d=F.load(h);u=d['extra']['updated'];a=d['project']['forms']['a'];Q={p['name']:p for p in a['parts']}
+ p=max((k for k in ix if k.endswith('.spjson')),key=lambda k:('/spine/' in k,len(F.get(pk,ix,k))));F.replace(F.box(i)/'original'/pk.name,pk,{p:json.dumps(V).encode()});d=F.load(h);u=d['extra']['updated'];a=d['project']['forms']['a'];Q={p['name']:p for p in a['parts']}
  assert u['kept'] and not u.get('error') and u['left']==[P['clips'][other]['label']] and u['lost']==[k['label']] and d['extra']['fresh']==['newthing|new'],u
  assert Q[N[4]]['M']==m['M'] and Q[N[9]]['show'] is False and N[8] not in Q and [g['name'] for g in a['gone']]==[N[8]] and a['gone'][0]['under']==N[7] and one not in Q;O=[p['name'] for p in a['parts']];assert O.index('studio_extra1')==O.index(N[2])+1 and 'studio_extra2' in Q and a['bones'][-1]['name']=='studio_bone1' and (I/'own1.png').exists()
  assert d['project']['clips'][same]['tracks']==tr and d['project']['clips'][other]['tracks']=={};F.looked(i,'newthing|new');d=F.load(h);assert not d['extra']['updated'] and d['extra']['fresh']==[] and d['project']['forms']['a']['parts']==a['parts']
