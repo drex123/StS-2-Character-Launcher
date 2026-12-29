@@ -16,7 +16,7 @@
 
 ## Як грати
 
-1. Завантаж [STS2-Launcher.exe](STS2-Launcher.exe) (кнопка **Download raw file**) і поклади в окрему теку.
+1. Завантаж [STS2-Launcher.exe](https://github.com/drex123/StS-2-Character-Launcher/releases/latest/download/STS2-Launcher.exe) з [останнього релізу](https://github.com/drex123/StS-2-Character-Launcher/releases/latest) і поклади в окрему теку.
 2. Запусти його. Гру в Steam лаунчер знайде сам.
 3. Постав галочки на персонажах і натисни **Грати з модами**. Під час першого запуску гра сама спитає, чи дозволити моди.
 

@@ -18,7 +18,7 @@ The launcher and the studio have a Ukrainian interface, so this page gives the U
 
 ## How to play
 
-1. Download [STS2-Launcher.exe](STS2-Launcher.exe) (the **Download raw file** button) and put it in a folder of its own.
+1. Download [STS2-Launcher.exe](https://github.com/drex123/StS-2-Character-Launcher/releases/latest/download/STS2-Launcher.exe) from the [latest release](https://github.com/drex123/StS-2-Character-Launcher/releases/latest) and put it in a folder of its own.
 2. Run it. The launcher finds the Steam game by itself.
 3. Tick the characters you want and press **Грати з модами** (Play with mods). On the first start the game itself asks whether to allow mods.
 
