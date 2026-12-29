@@ -12,7 +12,7 @@ def main(src):
  h=Path(src).name;D=G/'mods'/h;D.mkdir()
  for f in Path(src).iterdir():
   if f.is_file() and f.suffix in('.dll','.pck','.json'):shutil.copy2(f,D/f.name)
- studio.point();before={f.name:f.read_bytes() for f in D.iterdir()};d=hud.need(h);ring=d['engine']=='ring-1';R=dict(hud.rows(d));B1,PIC,NUM,BODY,SPEED,GONE,LOST=('chain','link','count','ring','a.smoke.speed','echo','echo') if ring else ('dial','round','steam','body','a.sway.speed','stay1','plate');BX,BY=B1+'.x',B1+'.y';LOW=('count.line',0) if ring else ('round.count',1);E=dict(format=1,values={},pics={},added=[],removed=[])
+ studio.point();before={f.name:f.read_bytes() for f in D.iterdir()};d=hud.need(h);veins=d['engine']=='blood-1';ring=d['engine']!='gauge-1';R=dict(hud.rows(d));B1,PIC,NUM,BODY,SPEED,GONE,LOST=('blood','drop','count','gold','a.swirl.speed','aura','aura') if veins else ('chain','link','count','ring','a.smoke.speed','echo','echo') if ring else ('dial','round','steam','body','a.sway.speed','stay1','plate');BX,BY=B1+'.x',B1+'.y';LOW=('count.line',0) if ring else ('round.count',1);E=dict(format=1,values={},pics={},added=[],removed=[])
  assert next(o for o in studio.others() if o['id']==h)['hud'];assert hud.data(h)['doc']['values']=={} and hud.data(h)['status']=='author'
  for k,p in R.items():assert 'color' in p or p['min']<=p['def']<=p['max'],k
  # reading: limits, unknown names, wrong kinds, other versions
