@@ -4,17 +4,17 @@
     {
       "id": "Kaidannyk",
       "name": "Кайданник",
-      "version": "0.8.1",
+      "version": "0.8.2",
       "author": "Kaidannyk mod project",
       "description": "В'язень у балахоні з лахміття. Ланцюги або захищають його, або сковують і рвуть ворогів. 91 карта, власні реліквії та зілля.",
       "image": "characters/Kaidannyk/preview.png",
       "character_id": "KAIDANNYK",
       "min_game_version": "0.115.0",
-      "sha256": "1c0b45b85a4bd40a23d4ec597b8788e971131ad940b921385d2dcc6365a3de62",
-      "size": 70365347,
+      "sha256": "5208214753f9bd47e1ef8d8802c19305938f83dc323177c9f5bb46828be10556",
+      "size": 70367083,
       "parts": [
-        "characters/Kaidannyk/Kaidannyk-0.8.1.zip.001",
-        "characters/Kaidannyk/Kaidannyk-0.8.1.zip.002"
+        "characters/Kaidannyk/Kaidannyk-0.8.2.zip.001",
+        "characters/Kaidannyk/Kaidannyk-0.8.2.zip.002"
       ],
       "replaces": [],
       "gallery": {
@@ -29,18 +29,18 @@
     {
       "id": "Kotlyar",
       "name": "Котляр",
-      "version": "0.8.12",
+      "version": "0.8.14",
       "author": "Kotlyar mod project",
       "description": "Порожні лати з паровою машиною на спині й гарматою під рукою. Тиск посилює кожен удар, Набої потрібні для пострілів. 86 карт, 9 реліквій, 3 зілля.",
       "image": "characters/Kotlyar/preview.png",
       "character_id": "KOTLYAR",
       "min_game_version": "0.115.0",
-      "sha256": "7d548a7ce8829a755ef2c03eb7cfb6d44e2fadfbbd1b469eb6aea019259e9e4f",
-      "size": 106659643,
+      "sha256": "097ecda6f405a7a4634169ba8bb2210be46f3adca981f6de751ae4cd7f820b65",
+      "size": 106659253,
       "parts": [
-        "characters/Kotlyar/Kotlyar-0.8.12.zip.001",
-        "characters/Kotlyar/Kotlyar-0.8.12.zip.002",
-        "characters/Kotlyar/Kotlyar-0.8.12.zip.003"
+        "characters/Kotlyar/Kotlyar-0.8.14.zip.001",
+        "characters/Kotlyar/Kotlyar-0.8.14.zip.002",
+        "characters/Kotlyar/Kotlyar-0.8.14.zip.003"
       ],
       "replaces": [],
       "gallery": {
