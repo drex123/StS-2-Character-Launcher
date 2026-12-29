@@ -55,18 +55,18 @@
     {
       "id": "Severyn",
       "name": "Северин",
-      "version": "0.9.9",
+      "version": "0.9.10",
       "author": "Severyn mod project",
       "description": "Шляхтич-вампір із двома формами. Ранить ворогів, п'є їхню кров і випускає внутрішнього звіра. 91 карта, 9 реліквій, 3 зілля.",
       "image": "characters/Severyn/preview.jpg",
       "character_id": "UPYR",
       "min_game_version": "0.115.0",
-      "sha256": "b555c725ecb53f939a53cfdd575604d13a011f4cab2d40d2eab411ffae8f0682",
-      "size": 99008974,
+      "sha256": "87cd1feb1eda9cd4857b2468603fa39f5e1acc1d64cfac886699406cd789423a",
+      "size": 99008989,
       "parts": [
-        "characters/Severyn/Severyn-0.9.9.zip.001",
-        "characters/Severyn/Severyn-0.9.9.zip.002",
-        "characters/Severyn/Severyn-0.9.9.zip.003"
+        "characters/Severyn/Severyn-0.9.10.zip.001",
+        "characters/Severyn/Severyn-0.9.10.zip.002",
+        "characters/Severyn/Severyn-0.9.10.zip.003"
       ],
       "replaces": [
         "Upyr"
