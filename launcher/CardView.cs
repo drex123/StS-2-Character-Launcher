@@ -125,27 +125,26 @@ namespace Sts2Launcher
             return one("Ціна в Ланцюгах:", c.chains, c.chains_up) + one("Ціна в Тиску:", c.steam, c.steam_up) + one("Набої:", c.ammo, c.ammo_up);
         }
         static readonly Dictionary<string, BitmapImage> Prices = new Dictionary<string, BitmapImage>();
+        static BitmapImage Icon(string kind)
+        {
+            if (!Prices.TryGetValue(kind, out var icon)) { icon = new BitmapImage(new Uri("pack://application:,,,/STS2-Launcher;component/prices/" + kind + ".png")); icon.Freeze(); Prices[kind] = icon; }
+            return icon;
+        }
+        // The second price stands where the game puts it: its middle is at 9,67 from the corner of the energy icon of 64 (here 61 wide, its corner at -19,-17). The heroes' mods use the same numbers.
+        const double K = 61 / 64.0, SpotX = -19 + 9 * K, SpotY = -17 + 67 * K;
+        /// <summary>w, h: the picture in units of the game; mx, my: the middle of its plate, in parts of the picture; low: how much lower the number is.</summary>
+        static void Badge(Canvas canvas, UIElement picture, double w, double h, double mx, double my, double low, string price, bool cheaper, string label, ref double y)
+        {
+            w *= K; h *= K; var badge = new Grid { ToolTip = label == "" ? null : label + " · " + price }; badge.Children.Add(picture);
+            var number = (TextBlock)Number(price, cheaper, price.Length > 1 ? 16 : 19.5); number.RenderTransform = new TranslateTransform(w * (mx - .5), h * (my - .5) + low * K);
+            number.Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 4, Color = Colors.Black, Opacity = 1 }; badge.Children.Add(number);
+            Put(canvas, badge, SpotX - w * mx, y - h * my, w, h); y += 54 * K;
+        }
         static void Price(Canvas canvas, string kind, string label, int normal, int upgraded, bool up, ref double y)
         {
-            int value = up ? upgraded : normal;
-            if (value == 0) return;
-            if (!Prices.TryGetValue(kind, out var icon))
-            {
-                icon = new BitmapImage(new Uri("pack://application:,,,/STS2-Launcher;component/prices/" + kind + ".png"));
-                icon.Freeze();
-                Prices[kind] = icon;
-            }
-            bool chain = kind == "chains", ammo = kind == "ammo";
-            double w = chain ? 32 : ammo ? 54 : 43, h = chain ? 50 : w; if (ammo) y -= 6; // the tips of the rounds reach the rim of the energy, as in the game
-            string price = value < 0 ? "X" : value.ToString();
-            var badge = new Grid { ToolTip = label + " · " + price };
-            badge.Children.Add(new Image { Source = icon, Stretch = Stretch.Fill });
-            var number = (TextBlock)Number(price, up && normal > value, (ammo ? 20 : chain ? 21 : 22) * (price.Length > 1 ? .82 : 1));
-            if (ammo) number.RenderTransform = new TranslateTransform(w * (104 / 192.0 - .5), w * (110 / 192.0 - .5)); // the middle of the plate
-            number.Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 4, Color = Colors.Black, Opacity = 1 };
-            badge.Children.Add(number);
-            Put(canvas, badge, 11.5 - (ammo ? w * 104 / 192 : w / 2), y, w, h);
-            y += h + 2;
+            int value = up ? upgraded : normal; if (value == 0) return;
+            bool chain = kind == "chains", ammo = kind == "ammo"; double h = ammo ? 59 : chain ? 37.25 : 52;
+            Badge(canvas, new Image { Source = Icon(kind), Stretch = Stretch.Fill }, chain ? h * 404 / 556 : h, h, ammo ? 104 / 192.0 : .5, ammo ? 110 / 192.0 : chain ? .5 : .483, 0, value < 0 ? "X" : value.ToString(), up && normal > value, label, ref y);
         }
 
         public FrameworkElement Card(GCard c, bool up, int picture = 420)
@@ -170,8 +169,8 @@ namespace Sts2Launcher
             if (c.cost != "" && _energy != null) Put(v, new Grid { Children = { new Image { Source = _energy }, Number(up ? c.cost_up : c.cost, up && Less(c.cost_up, c.cost), 25) } }, -19, -17, 61, 61);
             else if (c.cost != "") Put(v, new Grid { Children = { new Ellipse { Fill = _orb, Stroke = Dark, StrokeThickness = 2.5 }, new Ellipse { Margin = new Thickness(3), Stroke = Freeze(new SolidColorBrush(Color.FromArgb(110, 255, 255, 255))), StrokeThickness = 1 }, Number(up ? c.cost_up : c.cost, up && Less(c.cost_up, c.cost), 24) } }, -13, -11, 49, 49);
             var star = up ? c.star_up : c.star;
-            if (star != "") Put(v, new Grid { Children = { _star != null ? new Image { Source = _star } : Star(40), Number(star, up && Less(c.star_up, c.star), 18) } }, -9, 41, 41, 41);
-            double y = star != "" ? 84 : 39;
+            double y = SpotY; bool blood = (_g.Data.id ?? "").ToLowerInvariant() == "upyr";
+            if (star != "") Badge(v, blood ? new Image { Source = Icon("blood") } : _star != null ? new Image { Source = _star } : Star(40), blood ? 58 : 43, blood ? 58 : 43, .5, .5, blood ? 7 : 0, star, up && Less(c.star_up, c.star), "", ref y); // the drop is widest below its middle
             Price(v, "chains", "Ланцюги", c.chains, c.chains_up, up, ref y);
             Price(v, "steam", "Тиск", c.steam, c.steam_up, up, ref y);
             Price(v, "ammo", "Набої", c.ammo, c.ammo_up, up, ref y);

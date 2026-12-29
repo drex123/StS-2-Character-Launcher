@@ -4,17 +4,17 @@
     {
       "id": "Kaidannyk",
       "name": "Кайданник",
-      "version": "0.8.2",
+      "version": "0.8.6",
       "author": "Kaidannyk mod project",
       "description": "В'язень у балахоні з лахміття. Ланцюги або захищають його, або сковують і рвуть ворогів. 91 карта, власні реліквії та зілля.",
       "image": "characters/Kaidannyk/preview.png",
       "character_id": "KAIDANNYK",
       "min_game_version": "0.115.0",
-      "sha256": "5208214753f9bd47e1ef8d8802c19305938f83dc323177c9f5bb46828be10556",
-      "size": 70367083,
+      "sha256": "65365fe29627596f651ee29a2e74085c132692bba62702de14c8a3586fb592b2",
+      "size": 70711929,
       "parts": [
-        "characters/Kaidannyk/Kaidannyk-0.8.2.zip.001",
-        "characters/Kaidannyk/Kaidannyk-0.8.2.zip.002"
+        "characters/Kaidannyk/Kaidannyk-0.8.6.zip.001",
+        "characters/Kaidannyk/Kaidannyk-0.8.6.zip.002"
       ],
       "replaces": [],
       "gallery": {
@@ -29,18 +29,18 @@
     {
       "id": "Kotlyar",
       "name": "Котляр",
-      "version": "0.8.14",
+      "version": "0.8.16",
       "author": "Kotlyar mod project",
       "description": "Порожні лати з паровою машиною на спині й гарматою під рукою. Тиск посилює кожен удар, Набої потрібні для пострілів. 86 карт, 9 реліквій, 3 зілля.",
       "image": "characters/Kotlyar/preview.png",
       "character_id": "KOTLYAR",
       "min_game_version": "0.115.0",
-      "sha256": "097ecda6f405a7a4634169ba8bb2210be46f3adca981f6de751ae4cd7f820b65",
-      "size": 106659253,
+      "sha256": "719460b981048497e8a01f7d9071d8bdbff62d7062d7b3c72bdae01678450bb5",
+      "size": 106659283,
       "parts": [
-        "characters/Kotlyar/Kotlyar-0.8.14.zip.001",
-        "characters/Kotlyar/Kotlyar-0.8.14.zip.002",
-        "characters/Kotlyar/Kotlyar-0.8.14.zip.003"
+        "characters/Kotlyar/Kotlyar-0.8.16.zip.001",
+        "characters/Kotlyar/Kotlyar-0.8.16.zip.002",
+        "characters/Kotlyar/Kotlyar-0.8.16.zip.003"
       ],
       "replaces": [],
       "gallery": {
@@ -55,18 +55,18 @@
     {
       "id": "Severyn",
       "name": "Северин",
-      "version": "0.9.6",
+      "version": "0.9.7",
       "author": "Severyn mod project",
       "description": "Шляхтич-вампір із двома формами. Ранить ворогів, п'є їхню кров і випускає внутрішнього звіра. 91 карта, 9 реліквій, 3 зілля.",
       "image": "characters/Severyn/preview.jpg",
       "character_id": "UPYR",
       "min_game_version": "0.115.0",
-      "sha256": "d9d73786fbdebaf87172bddb67a2e86bb42101d406125b9f4f4ee6e55fb39acb",
-      "size": 99055088,
+      "sha256": "450c6516821de9a1b759c17f1cbf4febfc4d4b36ddd5ca4c56ef98885daf0d8b",
+      "size": 99055193,
       "parts": [
-        "characters/Severyn/Severyn-0.9.6.zip.001",
-        "characters/Severyn/Severyn-0.9.6.zip.002",
-        "characters/Severyn/Severyn-0.9.6.zip.003"
+        "characters/Severyn/Severyn-0.9.7.zip.001",
+        "characters/Severyn/Severyn-0.9.7.zip.002",
+        "characters/Severyn/Severyn-0.9.7.zip.003"
       ],
       "replaces": [
         "Upyr"
