@@ -11,9 +11,9 @@ The launcher and the studio have a Ukrainian interface, so this page gives the U
 <!-- characters -->
 | | Character | Version | Description |
 |---|---|---|---|
-| <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.7.4 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
-| <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.7 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions. |
-| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.3 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
+| <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.7.6 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
+| <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.10 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions. |
+| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.5 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
 <!-- /characters -->
 
 ## How to play
@@ -81,7 +81,7 @@ The main screen has two switches. You can turn on one, both or neither.
 
 The launcher switches the language before the game starts. If you choose another language in the game, the launcher leaves it alone until you choose Ukrainian again or turn a switch on. In co-op the other players do not need the translation mod. When you turn it off, your previous language comes back, and so do your own files, if there were any.
 
-The translation is based on the work of [mikroarhitektura](https://github.com/mikroarhitektura/sts2-ukrainian-localization), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with changes. Font, picked in the launcher: [Vatra Slab 1.5](launcher/ukrainian-mod/fonts), SIL OFL 1.1 (based on Kreon), the same font spaced as in the launcher (Vatra Slab v2), or Roboto Slab, Apache 2.0.
+The translation is based on the work of [mikroarhitektura](https://github.com/mikroarhitektura/sts2-ukrainian-localization), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with changes. Font, picked in the launcher: [Vatra Slab 1.5](launcher/ukrainian-mod/fonts), SIL OFL 1.1 (based on Kreon), or the same font spaced as in the launcher (Vatra Slab v2, the default).
 
 ## Hero Studio
 

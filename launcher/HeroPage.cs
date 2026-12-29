@@ -218,7 +218,7 @@ namespace Sts2Launcher
                 if (_gone) return; double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
                 var box = new Viewbox { Width = CardView.W * K, Height = CardView.H * K, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = _v.Card(c, _up), CacheMode = new BitmapCache { RenderAtScale = dpi * 1.05 } };
                 var t = new Border { Background = Brushes.Transparent, Child = box, Cursor = Cursors.Hand, Focusable = true, FocusVisualStyle = R<Style>("Focus") }; AutomationProperties.SetName(t, c.name + ". " + CardView.Plain(c.text)); t.Grow(box, 1.055); t.MouseEnter += (s, e) => Panel.SetZIndex(t, 1); t.MouseLeave += (s, e) => Panel.SetZIndex(t, 0);
-                t.MouseLeftButtonUp += (s, e) => Detail(_shown, c, _up); t.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { Detail(_shown, c, _up); e.Handled = true; } };
+                t.Clicked(() => Detail(_shown, c, _up)); t.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { Detail(_shown, c, _up); e.Handled = true; } };
                 _tiles[c] = t; _grid.Children.Add(t); if (++n % 7 == 0) { Filter(); await Dispatcher.Yield(DispatcherPriority.Background); }
             }
             Filter();

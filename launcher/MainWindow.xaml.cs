@@ -65,12 +65,12 @@ namespace Sts2Launcher
             }
             foreach (var o in UaWays)
             {
-                var text = Small(o[2]); text.TextWrapping = TextWrapping.Wrap; var c = new CheckBox { Tag = o[0], Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Content = Stack(Line(o[1], 14.5), text) }; AutomationProperties.SetName(c, "Український переклад: " + o[1]);
+                var c = new CheckBox { Tag = o[0], Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center, Content = Line(o[1], 14), ToolTip = o[2] }; AutomationProperties.SetName(c, "Український переклад: " + o[1]);
                 c.Click += async (s, e) => await TurnUkrainian(o[0], c.IsChecked == true); UaList.Children.Add(c);
             }
-            foreach (var f in new[] { new[] { "roboto", "Roboto Slab" }, new[] { "", "Vatra Slab" }, new[] { "vatra2", "Vatra Slab v2" } }) // each name in its own letters
+            foreach (var f in new[] { new[] { "vatra", "Vatra Slab", "Проміжки між буквами, як в оригінальній грі" }, new[] { "vatra2", "Vatra Slab v2", "Проміжки між буквами, як у лаунчері" } })
             {
-                var r = new RadioButton { Tag = f[0], GroupName = "font", FontSize = 15, Margin = new Thickness(0, 0, 8, 0), FontFamily = new FontFamily(new Uri("pack://application:,,,/STS2-Launcher;component/ukrainian-mod/fonts/"), "./#" + f[1].Replace(" v2", "")), Content = f[1] + " · Їжак" }; AutomationProperties.SetName(r, "Шрифт: " + f[1]); if (f[0] == "vatra2") r.ToolTip = "Проміжки між буквами, як у лаунчері";
+                var r = new RadioButton { Tag = f[0], GroupName = "font", Margin = new Thickness(0, 0, 6, 0), Content = f[1], ToolTip = "Шрифт у грі з модами. " + f[2] }; AutomationProperties.SetName(r, "Шрифт: " + f[1]);
                 r.Click += async (s, e) => await Work(() => L.Ukr.PickFont(f[0], Say), "Шрифт " + f[1] + " буде з наступного запуску гри"); FontList.Children.Add(r);
             }
             foreach (var d in DriverList)
@@ -85,7 +85,8 @@ namespace Sts2Launcher
             Activated += (s, e) => { if (!_busy) Draw(); };
             foreach (var v in new[] { CatalogScroll, OptionsPage, SettingsPage }) Anim.Glide(v);
             foreach (var b in new[] { HeroesButton, OptionsButton, SettingsButton }) b.Foreground = (Brush)FindResource("Dim"); HeroesButton.Foreground = (Brush)FindResource("Text"); Navigation.SizeChanged += (s, e) => MoveMark(0);
-            PreviewKeyDown += Keys; Lights();
+            PreviewKeyDown += Keys; GuardModal(); Lights();
+            TopRow.SizeChanged += (s, e) => Search.Width = e.NewSize.Width < 1000 ? 190 : 280; // room for the translation in a small window
         }
 
         // ---------- moving parts of the window ----------
@@ -104,21 +105,35 @@ namespace Sts2Launcher
         void Light(Color c) { foreach (var l in _lights) l.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(Color.FromArgb(70, (byte)(c.R * .66), (byte)(c.G * .66), (byte)(c.B * .66)), TimeSpan.FromMilliseconds(700))); }
 
         // ---------- windows inside the window ----------
-        Func<Key, bool> _keys; Action _closed; IInputElement _before;
+        // The shade catches everything until the last moment of the closing: neither the release of the click that closed the window nor a second hurried click may reach what lies beneath.
+        Func<Key, bool> _keys; Action _closed; IInputElement _before; bool _closing, _outside; int _shutAt; Border _shade; Grid _hold;
+        bool ModalOpen => Modal.Visibility == Visibility.Visible && Modal.Children.Count > 0;
+        bool Empty(object at) => at == _shade || at is ScrollViewer; // a scroll viewer answers for the empty places beside its text
+        void GuardModal()
+        {
+            Modal.PreviewMouseLeftButtonDown += (s, e) => _outside = !_closing && Empty(e.OriginalSource);
+            Modal.MouseLeftButtonUp += (s, e) => { if (_outside && Empty(e.OriginalSource)) CloseModal(); _outside = false; e.Handled = true; };
+            PreviewMouseLeftButtonDown += (s, e) => { if (e.ClickCount > 1 && !ModalOpen && Environment.TickCount - _shutAt < 1000) e.Handled = true; }; // the second half of a double click
+        }
         public void ShowModal(UIElement content, Func<Key, bool> keys = null, Action closed = null)
         {
-            _before = Keyboard.FocusedElement; _keys = keys; _closed = closed; Modal.Children.Clear(); var shade = new Border { Background = new SolidColorBrush(Color.FromArgb(222, 9, 7, 12)) }; shade.MouseLeftButtonDown += (s, e) => { CloseModal(); e.Handled = true; }; System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(shade, true);
-            var hold = new Grid { Focusable = true, FocusVisualStyle = null, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { content } }; System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(hold, true); KeyboardNavigation.SetTabNavigation(hold, KeyboardNavigationMode.Cycle);
+            if (ModalOpen && !_closing) { var c = _closed; _closed = null; c?.Invoke(); } else _before = Keyboard.FocusedElement;
+            _closing = _outside = false; _keys = keys; _closed = closed; Modal.Children.Clear(); var shade = _shade = new Border { Background = new SolidColorBrush(Color.FromArgb(222, 9, 7, 12)) }; System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(shade, true);
+            var hold = _hold = new Grid { Focusable = true, FocusVisualStyle = null, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { content } }; System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(hold, true); KeyboardNavigation.SetTabNavigation(hold, KeyboardNavigationMode.Cycle); KeyboardNavigation.SetControlTabNavigation(hold, KeyboardNavigationMode.Cycle); KeyboardNavigation.SetDirectionalNavigation(hold, KeyboardNavigationMode.Contained);
             Modal.Children.Add(shade); Modal.Children.Add(hold); Modal.Visibility = Visibility.Visible; Modal.To(OpacityProperty, 1, 180, 0); hold.Focus();
         }
         public void CloseModal()
         {
-            if (Modal.Visibility != Visibility.Visible || Modal.Children.Count == 0) return; var c = _closed; _closed = null; _keys = null; Modal.IsHitTestVisible = false; var gone = Modal.Children[0];
-            Modal.To(OpacityProperty, 0, 150, null, 0, () => { if (Modal.Children.Count > 0 && Modal.Children[0] == gone) { Modal.Children.Clear(); Modal.Visibility = Visibility.Collapsed; } Modal.IsHitTestVisible = true; }); _before?.Focus(); c?.Invoke();
+            if (!ModalOpen || _closing) return; var c = _closed; _closed = null; _keys = null; _closing = true; _shutAt = Environment.TickCount; _hold.IsHitTestVisible = false; var gone = _shade;
+            Modal.To(OpacityProperty, 0, 150, null, 0, () => { if (_closing && _shade == gone) { _closing = false; Modal.Children.Clear(); Modal.Visibility = Visibility.Collapsed; } }); _before?.Focus(); c?.Invoke();
         }
         void Keys(object sender, KeyEventArgs e)
         {
-            if (Modal.Visibility == Visibility.Visible && Modal.IsHitTestVisible) { if (e.Key == Key.Escape) { CloseModal(); e.Handled = true; } else if (_keys != null && _keys(e.Key)) e.Handled = true; }
+            if (ModalOpen)
+            {
+                if (_closing) e.Handled = true; else if (e.Key == Key.Escape) { CloseModal(); e.Handled = true; } else if (_keys != null && _keys(e.Key)) e.Handled = true;
+                else if (!_hold.IsKeyboardFocusWithin) { _hold.Focus(); e.Handled = true; }
+            }
             else if (e.Key == Key.Escape && _hero != null && !(e.OriginalSource is TextBox t && t.Text != "")) { CloseHero(); e.Handled = true; }
         }
         
@@ -401,12 +416,12 @@ namespace Sts2Launcher
         }
         void ShowPublish(object s, RoutedEventArgs e) { TakeSettings(); new PublishWindow(L) { Owner = this }.ShowDialog(); }
 
-        // --ukrainian mod|replace|both|off: pick the translation; --font roboto|vatra|vatra2; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
+        // --ukrainian mod|replace|both|off: pick the translation; --font vatra|vatra2; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
         async Task Script()
         {
             int i;
             if ((i = Array.IndexOf(_args, "--ukrainian")) >= 0) foreach (var w in new[] { Ukrainian.Mod, Ukrainian.Replace }) { bool on = _args[i + 1] == w || _args[i + 1] == "both"; if (L.Ukr.Has(w) != on) await TurnUkrainian(w, on); }
-            if ((i = Array.IndexOf(_args, "--font")) >= 0) { await Work(() => L.Ukr.PickFont(_args[i + 1] == "roboto" || _args[i + 1] == "vatra2" ? _args[i + 1] : "", Say), "font"); DrawUkrainian(); }
+            if ((i = Array.IndexOf(_args, "--font")) >= 0) { await Work(() => L.Ukr.PickFont(_args[i + 1], Say), "font"); DrawUkrainian(); }
             if (_args.Contains("--apply")) await Work(Prepare, "applied");
             if ((i = Array.IndexOf(_args, "--shot")) >= 0)
             {

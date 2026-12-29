@@ -13,8 +13,8 @@ namespace Sts2Launcher
     public class UaRelease { public int format = 1; public string version = "", game = "", file = "", sha256 = "", author = "", link = ""; public long size; }
     /// <summary>Lies beside the installed texts, in either way: what the launcher has put there.</summary>
     public class UaMark { public string version = "", game = ""; public List<string> mods = new List<string>(); }
-    /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0"), and the font: "roboto", or empty for Vatra Slab. Our mods read the font from here too (Font.cs).</summary>
-    public class UaMemory { public string before = "", wrote = "", kept = "", todo = null, font = ""; }
+    /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0"), and the font: "vatra" (also empty, as launchers before 1.9.0 wrote it) or "vatra2"; anything else, also no choice and the former "roboto", is "vatra2". Our mods read the font from here too (Font.cs).</summary>
+    public class UaMemory { public string before = "", wrote = "", kept = "", todo = null, font = null; }
 
     /// <summary>The Ukrainian translation. Two ways, separate or together: a mod with a language of its own (only in the game with mods), and texts in place of the Russian ones (always).</summary>
     public class Ukrainian
@@ -93,11 +93,12 @@ namespace Sts2Launcher
         /// <summary>The player turns one way on or off; the other stays as it is.</summary>
         public Task Turn(string way, bool on, Action<string, double> say) => way == Mod ? Set(on, null, true, say) : Set(null, on, true, say);
 
-        /// <summary>"roboto", "vatra2" (Vatra Slab with the gaps of the launcher) or "" (Vatra Slab with the gaps of the game); works from the next start with mods.</summary>
-        public string Font => Memory.font == "roboto" || Memory.font == "vatra2" ? Memory.font : "";
+        /// <summary>"vatra2" (Vatra Slab with the gaps of the launcher) or "vatra" (Vatra Slab with the gaps of the game); works from the next start with mods.</summary>
+        public string Font => Known(Memory.font);
+        static string Known(string font) => font == "vatra" || font == "" ? "vatra" : "vatra2";
         public async Task PickFont(string font, Action<string, double> say)
         {
-            var m = Memory; m.font = font; Remember(m);
+            var m = Memory; m.font = Known(font); Remember(m);
             if (HasReplace && Directory.Exists(Path.Combine(L.Mods, HandFont))) await Set(null, true, false, say); // a font mod put in by hand knows nothing of the choice: ours goes in its place
         }
 
@@ -138,7 +139,7 @@ namespace Sts2Launcher
                 var new_ = new UaMark { version = p?.R.version, game = p?.R.game };
                 if (mod == true)
                 {
-                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); Launcher.Embedded("VatraSlab-LICENSE.txt", d); Launcher.Embedded("RobotoSlab-LICENSE.txt", d); License(p, d);
+                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); Launcher.Embedded("VatraSlab-LICENSE.txt", d); License(p, d);
                     File.WriteAllText(Path.Combine(d, "texts.ua"), Json.Write(p.Texts)); File.WriteAllText(Path.Combine(d, MarkFile), Json.Write(new_)); moves.Add(new[] { d, ModDir });
                 }
                 if (replace == true)

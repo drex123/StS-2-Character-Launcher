@@ -29,6 +29,8 @@ namespace Sts2Launcher
         public static void SlideIn(this UIElement e, double dx) { e.To(UIElement.OpacityProperty, 1, 260, 0); Shift(e).To(TranslateTransform.XProperty, 0, 320, dx); }
         /// <summary>Unlike Click this also hears screen readers and other helpers.</summary>
         public static void Turned(this System.Windows.Controls.Primitives.ToggleButton b, Action a) { b.Checked += (s, e) => a(); b.Unchecked += (s, e) => a(); }
+        /// <summary>A whole click: pressed and released here. A release alone may belong to a click that began on something else.</summary>
+        public static void Clicked(this UIElement e, Action a) { bool down = false; e.MouseLeftButtonDown += (s, x) => down = true; e.MouseLeave += (s, x) => down = false; e.MouseLeftButtonUp += (s, x) => { if (down) { down = false; a(); } }; }
         /// <summary>Grows a little under the pointer.</summary>
         public static void Grow(this FrameworkElement e, FrameworkElement what, double k)
         {
