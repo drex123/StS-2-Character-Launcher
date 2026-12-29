@@ -13,8 +13,8 @@ namespace Sts2Launcher
     public class UaRelease { public int format = 1; public string version = "", game = "", file = "", sha256 = "", author = "", link = ""; public long size; }
     /// <summary>Lies beside the installed texts, in either way: what the launcher has put there.</summary>
     public class UaMark { public string version = "", game = ""; public List<string> mods = new List<string>(); }
-    /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0"), and the font: "vatra" (also empty, as launchers before 1.9.0 wrote it) or "vatra2" or "vatra3"; anything else, also no choice and the former "roboto", is "vatra2". Our mods read the font from here too (Font.cs).</summary>
-    public class UaMemory { public string before = "", wrote = "", kept = "", todo = null, font = null; }
+    /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0").</summary>
+    public class UaMemory { public string before = "", wrote = "", kept = "", todo = null; }
 
     /// <summary>The Ukrainian translation. Two ways, separate or together: a mod with a language of its own (only in the game with mods), and texts in place of the Russian ones (always).</summary>
     public class Ukrainian
@@ -93,17 +93,6 @@ namespace Sts2Launcher
         /// <summary>The player turns one way on or off; the other stays as it is.</summary>
         public Task Turn(string way, bool on, Action<string, double> say) => way == Mod ? Set(on, null, true, say) : Set(null, on, true, say);
 
-        /// <summary>Original tracking, v2 or launcher card metrics (v3); works from the next start with mods.</summary>
-        public bool CanPickFont => HasMod || HasReplace;
-        public string Font => Known(Memory.font);
-        static string Known(string font) => font == "vatra3" ? "vatra3" : font == "vatra" || font == "" ? "vatra" : "vatra2";
-        public async Task PickFont(string font, Action<string, double> say)
-        {
-            if (!CanPickFont) throw new Oops("Увімкни «Мод» або «Заміну», щоб вибрати шрифт.");
-            var m = Memory; m.font = Known(font); Remember(m);
-            if (HasReplace && Directory.Exists(Path.Combine(L.Mods, HandFont))) await Set(null, true, false, say); // a font mod put in by hand knows nothing of the choice: ours goes in its place
-        }
-
         /// <summary>Ends a step that was cut short; then a newer translation, or a newer launcher with a newer mod. The language in the game's settings is left alone. True when something was renewed.</summary>
         public async Task<bool> Update(Action<string, double> say)
         {
@@ -128,7 +117,6 @@ namespace Sts2Launcher
             {
                 var p = mod == true || replace == true ? await Get(temp, say) : null; L.Ready();
                 var mark = Mark(Replace); var memory = Memory; bool ours = Ours, manual = !ours && LooksUkrainian(Rus), hadMod = HasMod, had = hadMod || ours || manual;
-                if (mod == true || replace == true) memory.font = Known(memory.font);
                 if (memory.todo == null && !had) { memory.before = Language() ?? "eng"; memory.kept = ""; }
                 if (memory.before == "" || memory.before == "ukr") memory.before = "eng";
                 if (memory.todo == null && manual && !hadMod) { memory.before = "eng"; memory.kept = ""; } // under a hand-made replacement the Russian choice meant Ukrainian
@@ -186,7 +174,7 @@ namespace Sts2Launcher
                 }
                 if (replace == false) memory.kept = ""; memory.todo = null;
                 if (language && (free || mod == true || replace == true)) { memory.wrote = Want(false, memory); Speak(memory.wrote); }
-                if (!HasMod && !HasReplace) memory = new UaMemory { font = memory.font }; Remember(memory); Files.Log($"translation: mod {HasMod}, replacement {HasReplace}, {p?.R.version}");
+                if (!HasMod && !HasReplace) memory = new UaMemory(); Remember(memory); Files.Log($"translation: mod {HasMod}, replacement {HasReplace}, {p?.R.version}");
             }
             finally { try { Clean(temp, userTemp); } catch (Exception e) { Files.Log("translation temp: " + e.Message); } }
         }
@@ -218,7 +206,7 @@ namespace Sts2Launcher
         public void Starting(bool clean)
         {
             if (Broken || !HasMod && !HasReplace) return; var m = Memory; var now = Language(); if (!Free(now, m)) return;
-            var want = Want(clean, m); if (want != now) Speak(want); if (m.wrote != want || m.font != Known(m.font)) { m.wrote = want; m.font = Known(m.font); Remember(m); }
+            var want = Want(clean, m); if (want != now) Speak(want); if (m.wrote != want) { m.wrote = want; Remember(m); }
         }
     }
 }

@@ -77,7 +77,11 @@
 
 Лаунчер сам перемикає мову перед запуском. Якщо вибрати в грі іншу мову, він її не змінює, доки не вибереш українську знову або не ввімкнеш перемикач. У мережевій грі іншим гравцям мод перекладу не потрібен. Після вимкнення повертаються попередня мова й твої власні файли, якщо вони були.
 
-Основа перекладу: [mikroarhitektura](https://github.com/mikroarhitektura/sts2-ukrainian-localization), ліцензія [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.uk), зі змінами. Шрифт на вибір у лаунчері: [Vatra Slab 1.5](launcher/ukrainian-mod/fonts), SIL OFL 1.1 (на основі Kreon), і дві її версії з іншими проміжками між буквами: Vatra Slab v2 (основний шрифт, стоїть одразу) та Vatra Slab v3.
+Основа перекладу: [mikroarhitektura](https://github.com/mikroarhitektura/sts2-ukrainian-localization), ліцензія [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.uk), зі змінами. Лаунчер й український переклад у грі з модами використовують [Vatra Slab v3](launcher/ukrainian-mod/fonts) на основі Kreon, ліцензія SIL OFL 1.1.
+
+**Без лаунчера** — [завантажити українізатор із вбудованим шрифтом](https://raw.githubusercontent.com/drex123/StS-2-Character-Launcher/main/translation/UkrainianLanguage-1.0.11-Mod.zip). Розпакуйте папку `mods` у каталог гри. Запустіть гру з модами й виберіть «Українська».
+
+[Окремий комплект Vatra Slab v3 для інших перекладів](https://raw.githubusercontent.com/drex123/StS-2-Character-Launcher/main/translation/Vatra-Slab-v3-Spacing.zip) містить файли шрифту, модуль налаштування проміжків та вихідний код. Не вмикайте його разом із нашим українізатором.
 
 ## Студія героїв
 

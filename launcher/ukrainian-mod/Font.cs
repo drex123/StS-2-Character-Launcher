@@ -11,10 +11,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Settings;
 
 // Keep each control’s spacing on the font that actually draws Ukrainian. The same source goes into both mods, each for its own language only:
 // UkrainianLanguage.dll ("ukr") and UkrainianFont.dll (REPLACE: "rus" with Ukrainian texts put in its place).
-// Three looks, picked in the launcher (user://launcher-ukrainian.json, "font"): "vatra" (or empty) draws Vatra Slab instead of Kreon as it is;
-// "vatra2", also without any choice, looks as Vatra Slab does in the launcher: its own files (fonts/v2.py) with steps that match the size at which the game draws the letters,
-// none of the fixed pixels that the game's themes add after every letter, and bold card titles.
-// v3 uses calibrated advances for card titles and descriptions, fractional positioning and a denser distance field.
+// Both modes use Vatra Slab v3 with the same spacing.
 #if REPLACE
 namespace UkrainianFont;
 
@@ -48,24 +45,9 @@ static class Fonts
     static readonly Dictionary<(Font, FontType, bool, bool), Font> Made = new();
     static readonly Dictionary<bool, FontFile> Loaded = new();
     static bool _reported;
-    static readonly string Choice = Picked();
-    static readonly bool LauncherMetrics = Choice == "vatra3";
-    static readonly bool Tight = Choice is not ("vatra" or "");
-
-    static string Picked()
-    {
-        try
-        {
-            var file = ProjectSettings.GlobalizePath("user://launcher-ukrainian.json"); if (!File.Exists(file)) return null;
-            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
-            return json.RootElement.TryGetProperty("font", out var font) ? font.GetString() : null;
-        }
-        catch (Exception) { return null; }
-    }
-
     internal static byte[] Data(bool bold)
     {
-        using var s = typeof(Fonts).Assembly.GetManifestResourceStream((LauncherMetrics ? "vatra3-" : Tight ? "vatra2-" : "vatra-") + (bold ? "bold" : "regular")); var b = new byte[s.Length]; s.ReadExactly(b); return b;
+        using var s = typeof(Fonts).Assembly.GetManifestResourceStream("vatra3-" + (bold ? "bold" : "regular")); var b = new byte[s.Length]; s.ReadExactly(b); return b;
     }
     static FontFile Slab(bool bold)
     {
@@ -76,12 +58,9 @@ static class Fonts
             Data = Data(bold), Antialiasing = like.Antialiasing, Hinting = like.Hinting, GenerateMipmaps = like.GenerateMipmaps,
             MultichannelSignedDistanceField = like.MultichannelSignedDistanceField, MsdfSize = like.MsdfSize, MsdfPixelRange = like.MsdfPixelRange
         };
-        if (LauncherMetrics)
-        {
-            result.KeepRoundingRemainders = true;
-            result.MsdfSize = 96;
-            result.MsdfPixelRange = 48;
-        }
+        result.KeepRoundingRemainders = true;
+        result.MsdfSize = 96;
+        result.MsdfPixelRange = 48;
         return Loaded[bold] = result;
     }
     // Shared themes can nest FontVariations. Preserve each layer without editing
@@ -91,7 +70,7 @@ static class Fonts
         if (original is not FontVariation layer || layer.BaseFont == null) return face;
         var copy = (FontVariation)layer.Duplicate();
         copy.BaseFont = WithFace(layer.BaseFont, face);
-        copy.SetSpacing(TextServer.SpacingType.Glyph, Tight ? 0 : layer.GetSpacing(TextServer.SpacingType.Glyph));
+        copy.SetSpacing(TextServer.SpacingType.Glyph, 0);
         return copy;
     }
 
@@ -114,7 +93,7 @@ static class Fonts
         // Other faces keep their Latin glyphs. A bare fallback loses glyph spacing.
         var copy = original is FontVariation v ? (FontVariation)v.Duplicate() :
             new FontVariation { BaseFont = original };
-        if (Tight) copy.SetSpacing(TextServer.SpacingType.Glyph, 0);
+        copy.SetSpacing(TextServer.SpacingType.Glyph, 0);
         var fallbacks = new Godot.Collections.Array<Font> { WithFace(original, Slab(bold)) };
         foreach (var fallback in original.Fallbacks) fallbacks.Add(fallback);
         copy.Fallbacks = fallbacks;
@@ -127,18 +106,16 @@ static class Fonts
         try
         {
             var now = control.GetThemeFont(themeFontName); if (now == null) return true;
-            // Native Kreon keeps the outlined question mark clean on unknown cards.
-            if (control.Name.ToString() == "EnergyLabel") return false;
-            bool title = Tight && control.Name.ToString() == "TitleLabel" && control.GetParent()?.Name.ToString() == "CardContainer";
+            bool title = control.Name.ToString() == "TitleLabel" && control.GetParent()?.Name.ToString() == "CardContainer";
             // The in-game menu needs one extra pixel to match English Kreon.
-            bool menu = LauncherMetrics && control.GetParent() is MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NMainMenuTextButton;
+            bool menu = control.GetParent() is MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NMainMenuTextButton;
             if (!Made.TryGetValue((now, fontType, title, menu), out var font))
             {
                 font = Localize(now, fontType, title);
                 // V3 already compensates for game rendering separately in Regular and Bold.
                 // Card titles and main menu buttons use the extra pixel.
                 // Localize returns a fresh variation or a shared FontFile. Never edit a shared face.
-                if (LauncherMetrics && font != now)
+                if (font != now)
                 {
                     var spaced = font as FontVariation ?? new FontVariation { BaseFont = font };
                     spaced.SetSpacing(TextServer.SpacingType.Glyph, title || menu ? 1 : 0);

@@ -53,9 +53,20 @@ for style, spacing in [('Regular', 27), ('Bold', 24)]:
             if i in g.endPtsOfContours:
                 ends.append(len(points)-1)
         g.coordinates, g.flags, g.endPtsOfContours = GlyphCoordinates(points), flags, ends
+    # Unify intersecting strokes before distance-field generation.
+    cleanup = [f.getBestCmap()[ord(ch)] for ch in 'ҐЄЖИЙЛПЦЧШЩЬґєжийлнптцчшщьgs*']
+    removeOverlaps(f, cleanup)
+    # A nearly vertical, sub-unit reversal below the hook produces a false
+    # distance-field edge through and beyond the dot. Preserve the dot itself.
+    q = f['glyf']['question']
+    assert q.endPtsOfContours == [36, 48] and q.flags[36] & 1
+    q.coordinates = GlyphCoordinates(list(q.coordinates[:33]) + list(q.coordinates[36:]))
+    q.flags = q.flags[:33] + q.flags[36:]
+    q.endPtsOfContours = [33,45]
+    changed = set(names.values()) | set(cleanup) | {'question'}
     f.save(dest)
     old, new = TTFont(src), TTFont(dest)
-    assert all(old['glyf'][k].compile(old['glyf']) == new['glyf'][k].compile(new['glyf']) for k in old.getGlyphOrder() if k not in names.values())
+    assert all(old['glyf'][k].compile(old['glyf']) == new['glyf'][k].compile(new['glyf']) for k in old.getGlyphOrder() if k not in changed)
     assert all(old.getTableData(k) == new.getTableData(k) for k in ('GPOS','kern','GSUB') if k in old)
     for c in 'Роздерти Завдайте 5 шкоди. Накладіть 3 Кровотечі.':
         g = new.getBestCmap()[ord(c)]

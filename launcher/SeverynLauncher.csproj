@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>STS2-Launcher</AssemblyName>
     <RootNamespace>Sts2Launcher</RootNamespace>
-    <Version>1.9.12</Version>
+    <Version>1.9.15</Version>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <Prefer32Bit>false</Prefer32Bit>
     <DebugType>none</DebugType>
@@ -24,7 +24,7 @@
     <EmbeddedResource Include="ukrainian-mod\UkrainianLanguage.json" LogicalName="UkrainianLanguage.json" />
     <EmbeddedResource Include="ukrainian-mod\bin\UkrainianFont.dll" LogicalName="UkrainianFont.dll" />
     <EmbeddedResource Include="ukrainian-mod\UkrainianFont.json" LogicalName="UkrainianFont.json" />
-    <Resource Include="ukrainian-mod\fonts\VatraSlab-*.ttf" />
+    <Resource Include="ukrainian-mod\fonts\VatraSlab3-*.ttf" />
     <EmbeddedResource Include="ukrainian-mod\fonts\LICENSE.txt" LogicalName="VatraSlab-LICENSE.txt" />
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />

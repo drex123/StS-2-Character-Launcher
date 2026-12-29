@@ -81,7 +81,11 @@ The main screen has two switches. You can turn on one, both or neither.
 
 The launcher switches the language before the game starts. If you choose another language in the game, the launcher leaves it alone until you choose Ukrainian again or turn a switch on. In co-op the other players do not need the translation mod. When you turn it off, your previous language comes back, and so do your own files, if there were any.
 
-The translation is based on the work of [mikroarhitektura](https://github.com/mikroarhitektura/sts2-ukrainian-localization), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with changes. Font, picked in the launcher: [Vatra Slab 1.5](launcher/ukrainian-mod/fonts), SIL OFL 1.1 (based on Kreon), and two versions of it with other letter spacing: Vatra Slab v2 (the default) and Vatra Slab v3.
+The translation is based on the work of [mikroarhitektura](https://github.com/mikroarhitektura/sts2-ukrainian-localization), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with changes. The launcher and the Ukrainian translation in modded games use [Vatra Slab v3](launcher/ukrainian-mod/fonts), based on Kreon and licensed under SIL OFL 1.1.
+
+**Without the launcher** — [download the Ukrainian language mod with its bundled font](https://raw.githubusercontent.com/drex123/StS-2-Character-Launcher/main/translation/UkrainianLanguage-1.0.11-Mod.zip). Extract the `mods` folder into the game directory. Start the game with mods enabled and select “Українська”.
+
+[Standalone Vatra Slab v3 for other translations](https://raw.githubusercontent.com/drex123/StS-2-Character-Launcher/main/translation/Vatra-Slab-v3-Spacing.zip) includes the fonts, spacing module and source code. Do not enable it alongside our language mod.
 
 ## Hero Studio
 

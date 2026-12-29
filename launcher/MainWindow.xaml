@@ -31,13 +31,7 @@
             <Border Background="{StaticResource Panel}" CornerRadius="12" Padding="14,6,8,8" Margin="16,0" HorizontalAlignment="Center" VerticalAlignment="Center">
               <StackPanel>
                 <TextBlock Style="{StaticResource Small}" FontSize="12.5" Margin="0,0,0,4" Text="Український переклад"/>
-                <WrapPanel>
-                  <StackPanel x:Name="UaList" Orientation="Horizontal" Margin="0,2,0,2"/>
-                  <StackPanel x:Name="FontPicker" Orientation="Horizontal" Margin="0,2,0,2" IsEnabled="False" Opacity="0.45" ToolTipService.ShowOnDisabled="True">
-                    <TextBlock Style="{StaticResource Small}" Text="Шрифт" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <WrapPanel x:Name="FontList" Orientation="Horizontal"/>
-                  </StackPanel>
-                </WrapPanel>
+                <StackPanel x:Name="UaList" Orientation="Horizontal" Margin="0,2,0,2"/>
                 <TextBlock x:Name="UaLine" Style="{StaticResource Small}" FontSize="12.5" Margin="0,4,6,0" MaxWidth="440" HorizontalAlignment="Left" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
               </StackPanel>
             </Border>
@@ -82,7 +76,7 @@
             <TextBlock Style="{StaticResource H}" Text="Лаунчер"/>
             <CheckBox x:Name="SelfBox" Content="Автооновлення лаунчера (під час його запуску)" Margin="0,0,0,8"/>
             <TextBlock x:Name="SelfLine" Style="{StaticResource Small}"/>
-            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Vatra Slab (SIL OFL 1.1)"/>
+            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Vatra Slab v3 (SIL OFL 1.1)"/>
           </StackPanel>
         </ScrollViewer>
         <Grid x:Name="HeroHost" Visibility="Collapsed"/>

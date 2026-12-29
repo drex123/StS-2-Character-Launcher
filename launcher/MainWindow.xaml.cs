@@ -36,12 +36,6 @@ namespace Sts2Launcher
         void DrawUkrainian()
         {
             foreach (CheckBox c in UaList.Children) c.IsChecked = L.Ukr.Has((string)c.Tag);
-            bool enabled = L.Ukr.CanPickFont;
-            FontPicker.IsEnabled = enabled;
-            FontPicker.Opacity = enabled ? 1 : 0.45;
-            FontPicker.ToolTip = enabled ? null : "Увімкни «Мод» або «Заміну», щоб вибрати шрифт.";
-            var selected = L.Ukr.Font;
-            foreach (RadioButton r in FontList.Children) r.IsChecked = (string)r.Tag == selected;
             UaLine.Text = L.Ukr.State(); UaLine.Visibility = UaLine.Text == "" ? Visibility.Collapsed : Visibility.Visible;
         }
         static readonly string[][] DriverList = { new[] { "", "Як у грі" }, new[] { "vulkan", "Vulkan" }, new[] { "d3d12", "DirectX 12" }, new[] { "opengl3", "OpenGL" } };
@@ -72,11 +66,6 @@ namespace Sts2Launcher
             {
                 var c = new CheckBox { Tag = o[0], Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center, Content = Line(o[1], 14), ToolTip = o[2] }; AutomationProperties.SetName(c, "Український переклад: " + o[1]);
                 c.Click += async (s, e) => await TurnUkrainian(o[0], c.IsChecked == true); UaList.Children.Add(c);
-            }
-            foreach (var f in new[] { new[] { "vatra2", "Vatra Slab v2", "Основний. Збільшені проміжки між літерами" }, new[] { "vatra", "Vatra Slab", "Проміжки між буквами, як в оригінальній грі" }, new[] { "vatra3", "Vatra Slab v3", "Проміжки як на картах у лаунчері" } })
-            {
-                var r = new RadioButton { Tag = f[0], GroupName = "font", Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 6, 0), Content = f[1], ToolTip = "Шрифт у грі з модами. " + f[2] }; AutomationProperties.SetName(r, "Шрифт: " + f[1]);
-                r.Click += async (s, e) => await Work(() => L.Ukr.PickFont(f[0], Say), "Шрифт " + f[1] + " буде з наступного запуску гри"); FontList.Children.Add(r);
             }
             foreach (var d in DriverList)
             {
@@ -492,12 +481,12 @@ namespace Sts2Launcher
         }
         void ShowPublish(object s, RoutedEventArgs e) { TakeSettings(); new PublishWindow(L) { Owner = this }.ShowDialog(); }
 
-        // --ukrainian mod|replace|both|off: pick the translation; --font vatra|vatra2|vatra3; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
+        // --ukrainian mod|replace|both|off: pick the translation; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
         async Task Script()
         {
             int i;
             if ((i = Array.IndexOf(_args, "--ukrainian")) >= 0) foreach (var w in new[] { Ukrainian.Mod, Ukrainian.Replace }) { bool on = _args[i + 1] == w || _args[i + 1] == "both"; if (L.Ukr.Has(w) != on) await TurnUkrainian(w, on); }
-            if ((i = Array.IndexOf(_args, "--font")) >= 0) { await Work(() => L.Ukr.PickFont(_args[i + 1], Say), "font"); DrawUkrainian(); }
+
             if (_args.Contains("--apply")) await Work(() => Prepare(false), "applied");
             if ((i = Array.IndexOf(_args, "--shot")) >= 0)
             {
