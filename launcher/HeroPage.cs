@@ -216,8 +216,8 @@ namespace Sts2Launcher
             foreach (var c in order)
             {
                 if (_gone) return; double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-                var box = new Viewbox { Width = CardView.W * K, Height = CardView.H * K, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = _v.Card(c, _up), CacheMode = new BitmapCache { RenderAtScale = dpi * 1.05 } };
-                var t = new Border { Background = Brushes.Transparent, Child = box, Cursor = Cursors.Hand, Focusable = true, FocusVisualStyle = R<Style>("Focus") }; AutomationProperties.SetName(t, c.name + ". " + CardView.Plain(c.text)); t.Grow(box, 1.055); t.MouseEnter += (s, e) => Panel.SetZIndex(t, 1); t.MouseLeave += (s, e) => Panel.SetZIndex(t, 0);
+                var box = new CardBox { Width = CardView.W * K, Height = CardView.H * K, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = _v.Card(c, _up), CacheMode = new BitmapCache { RenderAtScale = dpi * 1.05 } };
+                var t = new Border { Background = Brushes.Transparent, Child = box, Cursor = Cursors.Hand, Focusable = true, FocusVisualStyle = R<Style>("Focus") }; AutomationProperties.SetName(t, c.name + "." + CardView.PriceWords(c, false) + " " + CardView.Plain(c.text)); t.Grow(box, 1.055); t.MouseEnter += (s, e) => Panel.SetZIndex(t, 1); t.MouseLeave += (s, e) => Panel.SetZIndex(t, 0);
                 t.Clicked(() => Detail(_shown, c, _up)); t.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { Detail(_shown, c, _up); e.Handled = true; } };
                 _tiles[c] = t; _grid.Children.Add(t); if (++n % 7 == 0) { Filter(); await Dispatcher.Yield(DispatcherPriority.Background); }
             }
@@ -232,7 +232,7 @@ namespace Sts2Launcher
         void Filter()
         {
             var q = _find.Text.Trim(); Func<string, bool> has = s => CardView.Plain(s).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
-            _shown = Sorted().Where(c => (_types.Count == 0 || _types.Contains(c.type)) && (_rarities.Count == 0 || _rarities.Contains(c.rarity)) && (_costs.Count == 0 || _costs.Contains(CostKey(c))) && (_word == "" || c.tips.Concat(c.tips_up).Any(t => t.title == _word)) && (q == "" || has(c.name) || has(_up ? c.text_up : c.text))).ToList();
+            _shown = Sorted().Where(c => (_types.Count == 0 || _types.Contains(c.type)) && (_rarities.Count == 0 || _rarities.Contains(c.rarity)) && (_costs.Count == 0 || _costs.Contains(CostKey(c))) && (_word == "" || c.tips.Concat(c.tips_up).Any(t => t.title == _word)) && (q == "" || has(c.name) || has(_up ? c.text_up : c.text) || has(CardView.PriceWords(c, _up && c.can_upgrade)))).ToList();
             _wordChip.Visibility = _word == "" ? Visibility.Collapsed : Visibility.Visible; _wordChip.Content = _word + "  ✕"; _count.Text = Words.Many(_shown.Count, "картка", "картки", "карток"); _none.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _grid.Show(_shown.Where(_tiles.ContainsKey).Select(c => (UIElement)_tiles[c]));
         }

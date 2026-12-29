@@ -20,6 +20,7 @@ namespace Sts2Launcher
     public class GCard
     {
         public string id = "", name = "", type = "", rarity = "", target = "", cost = "", cost_up = "", star = "", star_up = "", text = "", text_up = "", img = "";
+        public int chains, chains_up, steam, steam_up, ammo, ammo_up;
         public bool mp, can_upgrade; public List<string> keywords = new List<string>(); public List<Tip> tips = new List<Tip>(), tips_up = new List<Tip>();
     }
     public class GItem { public string id = "", name = "", rarity = "", text = "", flavor = "", img = ""; public List<Tip> tips = new List<Tip>(); }
@@ -86,6 +87,14 @@ namespace Sts2Launcher
             }
             finally { try { Directory.Delete(temp, true); } catch (Exception e) { Files.Log("gallery temp: " + e.Message); } }
         }
+        static readonly System.Text.RegularExpressions.Regex PriceLine = new System.Text.RegularExpressions.Regex(@"^\[gold\](?:Ціна в Ланцюгах|(?:Chain cost|Cost in Chains))\s*[—–:-]\s*(\d+|X)\[/gold\]\s*", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        /// <summary>The card shows its price in chains as a badge. Published cards also carry it as the first line of the text: the line goes, and its number is used when the card has none.</summary>
+        internal static string TakePrice(string text, ref int chains)
+        {
+            var m = PriceLine.Match(text ?? ""); if (!m.Success) return text;
+            if (chains == 0) chains = m.Groups[1].Value.ToUpperInvariant() == "X" ? -1 : int.Parse(m.Groups[1].Value);
+            return text.Substring(m.Length);
+        }
         static Gallery Open(string dir)
         {
             var d = Json.Read<GalleryData>(File.ReadAllText(Path.Combine(dir, "gallery.json")));
@@ -93,7 +102,7 @@ namespace Sts2Launcher
             d.about = d.about ?? new About(); d.about.forms = d.about.forms ?? new Dictionary<string, string>(); d.about.enter = d.about.enter ?? new Dictionary<string, string>(); d.about.clips = d.about.clips ?? new Dictionary<string, string>(); d.about.mechanics = d.about.mechanics ?? new List<Tip>();
             d.cards = d.cards ?? new List<GCard>(); d.relics = d.relics ?? new List<GItem>(); d.potions = d.potions ?? new List<GItem>(); d.icons = d.icons ?? new Dictionary<string, string>(); d.deck = d.deck ?? new List<DeckLine>(); d.start_relics = d.start_relics ?? new List<string>();
             d.clips = (d.clips ?? new List<GClip>()).Where(c => Files.GoodPath(c.file) && c.count > 0 && c.count < 1000 && c.cols > 0 && c.w > 0 && c.h > 0 && c.w < 4000 && c.h < 4000 && c.fps > 0).ToList();
-            foreach (var c in d.cards) { c.tips = c.tips ?? new List<Tip>(); c.tips_up = c.tips_up ?? c.tips; c.keywords = c.keywords ?? new List<string>(); }
+            foreach (var c in d.cards) { c.tips = c.tips ?? new List<Tip>(); c.tips_up = c.tips_up ?? c.tips; c.keywords = c.keywords ?? new List<string>(); c.text = TakePrice(c.text, ref c.chains); c.text_up = TakePrice(c.text_up, ref c.chains_up); }
             foreach (var c in d.relics.Concat(d.potions)) c.tips = c.tips ?? new List<Tip>();
             return new Gallery { Dir = dir, Data = d };
         }

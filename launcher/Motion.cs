@@ -64,6 +64,9 @@ namespace Sts2Launcher
         }
     }
 
+    /// <summary>A scaled card. Rounding to pixels may leave it a hair less room than it asked for, and WPF would then cut off the price badges and the ribbon that stand out over its edge.</summary>
+    public class CardBox : Viewbox { protected override Geometry GetLayoutClip(Size room) => null; }
+
     /// <summary>A grid of equal tiles. When the order or the filter changes, the tiles travel to their new places.</summary>
     public class FlowPanel : Panel
     {

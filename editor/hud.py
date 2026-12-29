@@ -3,7 +3,7 @@ The user's look is kept in EditorData/mods/<id>/interface and goes to the game a
 import json,re,io,os,time,math,shutil,hashlib,zipfile
 from pathlib import Path
 import foreign,store
-ENGINE='gauge-1';ID=re.compile(r'[a-z][a-z0-9]{0,20}');HEX=re.compile(r'[0-9A-Fa-f]{6}');SIDE=1024;KEEP=120
+ENGINES=('gauge-1','ring-1');ID=re.compile(r'[a-z][a-z0-9]{0,20}');HEX=re.compile(r'[0-9A-Fa-f]{6}');SIDE=1024;KEEP=120
 def folder(h):
  D=foreign.MODS/h;assert re.fullmatch(r'[\w\-. ]{1,60}',h) and '..' not in h and D.is_dir(),'Цього мода в грі немає.';return D
 def package(h):
@@ -20,7 +20,7 @@ def describe(h):
  f,ix,p=q;k=(str(f),f.stat().st_mtime_ns,f.stat().st_size)
  if seen.get(h,(0,))[0]!=k:
   d=json.loads(foreign.get(f,ix,p))
-  if d.get('engine')!=ENGINE or d.get('format')!=1:return None
+  if d.get('engine') not in ENGINES or d.get('format')!=1:return None
   assert all(ID.fullmatch(x['id']) for x in d['items']+d['anims']) and d['file']=='interface.hud' and d['folder']=='interface','Опис інтерфейсу в моді пошкоджено.'
   seen[h]=(k,d)
  return seen[h][1]

@@ -11,9 +11,9 @@ The launcher and the studio have a Ukrainian interface, so this page gives the U
 <!-- characters -->
 | | Character | Version | Description |
 |---|---|---|---|
-| <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.7.6 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
-| <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.10 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions. |
-| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.5 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
+| <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.8.0 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
+| <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.12 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions. |
+| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.6 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
 <!-- /characters -->
 
 ## How to play
@@ -98,7 +98,7 @@ A program for making a new character or changing an existing one. No coding need
 | Section | What you can do |
 |---|---|
 | Figure and animations | Add a picture or an archive of parts from Spine (for example from Ludo), move parts and joints, add, remove and restore parts, change and create animations and effects, including ones with your own pictures. You can hear the hero's sounds along with the animation and see on the timeline when they play |
-| Interface | View and change the counters shown in combat and their animations: place, size, color, pictures, movements. You can add your own picture, text or pipe and remove what you do not need. Works for heroes whose mod supports it (currently the Boilermaker) |
+| Interface | View and change the counters shown in combat and their animations: place, size, color, pictures, movements. You can add your own picture or text (for the Boilermaker also a pipe or a hose) and remove what you do not need. Works for heroes whose mod supports it (currently the Boilermaker and the Chainbearer) |
 | Cards, relics, powers, potions | Build the action from ready-made blocks: damage, Block, effects, conditions, repeats, events. The description is written automatically, in Ukrainian |
 | Sounds and texts | Add MP3, WAV or OGG files, change the hero's lines |
 

@@ -29,16 +29,19 @@ namespace Sts2Launcher
     /// <summary>Everything drawn from the data of one character: texts with colours and icons, cards.</summary>
     public class CardView
     {
-        readonly Gallery _g; readonly Color _tint; readonly Brush _body, _orb; readonly BitmapSource _star;
+        readonly Gallery _g; readonly Color _tint; readonly Brush _body, _orb; readonly BitmapSource _star, _energy, _energyText;
         public Color Tint => _tint;
         public CardView(Gallery g)
         {
             _g = g; _tint = ParseColor(g.Data.color, Color.FromRgb(0xE2, 0x3B, 0x5E));
             _body = Freeze(new LinearGradientBrush(Mix(_tint, Color.FromRgb(38, 31, 46), .72), Mix(_tint, Color.FromRgb(20, 17, 26), .86), 90));
             _orb = Freeze(new RadialGradientBrush(Mix(_tint, Colors.White, .35), Mix(_tint, Colors.Black, .45)) { GradientOrigin = new Point(.35, .3) });
+            var hero = (g.Data.id ?? "").ToLowerInvariant(); if (hero == "kaidannyk" || hero == "upyr") { _energy = Own(hero); _energyText = Own(hero + "_text"); }
             // a character may bring its own picture for the second resource
             var own = g.Data.icons.Where(k => !k.Key.Contains("/sprite_fonts/")).Select(k => k.Value).FirstOrDefault(); _star = own == null ? null : g.Picture(own, 64);
         }
+        /// <summary>The energy of a hero that has its own picture for it (folder energy).</summary>
+        static BitmapSource Own(string n) { var i = new BitmapImage(new Uri("pack://application:,,,/STS2-Launcher;component/energy/" + n + ".png")); i.Freeze(); return i; }
         public static Brush Freeze(Brush b) { b.Freeze(); return b; }
         public static Color Mix(Color a, Color b, double k) => Color.FromRgb((byte)(a.R + (b.R - a.R) * k), (byte)(a.G + (b.G - a.G) * k), (byte)(a.B + (b.B - a.B) * k));
         public static Color ParseColor(string s, Color other) { try { return Regex.IsMatch(s ?? "", "^#[0-9a-fA-F]{6}$") ? (Color)ColorConverter.ConvertFromString(s) : other; } catch { return other; } }
@@ -86,7 +89,7 @@ namespace Sts2Launcher
                 if (b.Img != null)
                 {
                     string f; _g.Data.icons.TryGetValue(b.Img, out f); var pic = f == null ? null : _g.Picture(f, 64);
-                    UIElement e = pic != null ? (UIElement)new Image { Source = pic, Height = size * 1.25, Margin = new Thickness(-size * .1, 0, -size * .18, -size * .22) } : b.Img.Contains("star") ? Star(size * 1.1) : new Ellipse { Width = size, Height = size, Fill = _orb, Margin = new Thickness(1, 0, 1, -size * .12) };
+                    UIElement e = pic != null ? (UIElement)new Image { Source = pic, Height = size * 1.25, Margin = new Thickness(-size * .1, 0, -size * .18, -size * .22) } : b.Img.Contains("star") ? Star(size * 1.1) : _energyText != null ? new Image { Source = _energyText, Width = size * 1.2, Height = size * 1.2, Margin = new Thickness(1, -size * .1, 1, -size * .22) } : new Ellipse { Width = size, Height = size, Fill = _orb, Margin = new Thickness(1, 0, 1, -size * .12) };
                     t.Inlines.Add(new InlineUIContainer(e) { BaselineAlignment = BaselineAlignment.Baseline }); continue;
                 }
                 if (b.Text == "\n") { t.Inlines.Add(new LineBreak()); continue; }
@@ -115,6 +118,36 @@ namespace Sts2Launcher
         static UIElement Number(string s, bool cheaper, double size) => new TextBlock { Text = s, FontSize = size, FontWeight = FontWeights.Bold, Foreground = cheaper ? GreenB : Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Effect = Shade };
         static readonly Effect Shade = MakeShade(); static Effect MakeShade() { var e = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = .85, Color = Colors.Black }; e.Freeze(); return e; }
 
+        /// <summary>The badges in words: for the search and for screen readers.</summary>
+        public static string PriceWords(GCard c, bool up)
+        {
+            Func<string, int, int, string> one = (name, a, b) => { int n = up ? b : a; return n == 0 ? "" : " " + name + " " + (n < 0 ? "X" : n.ToString()) + "."; };
+            return one("Ціна в Ланцюгах:", c.chains, c.chains_up) + one("Ціна в Тиску:", c.steam, c.steam_up) + one("Набої:", c.ammo, c.ammo_up);
+        }
+        static readonly Dictionary<string, BitmapImage> Prices = new Dictionary<string, BitmapImage>();
+        static void Price(Canvas canvas, string kind, string label, int normal, int upgraded, bool up, ref double y)
+        {
+            int value = up ? upgraded : normal;
+            if (value == 0) return;
+            if (!Prices.TryGetValue(kind, out var icon))
+            {
+                icon = new BitmapImage(new Uri("pack://application:,,,/STS2-Launcher;component/prices/" + kind + ".png"));
+                icon.Freeze();
+                Prices[kind] = icon;
+            }
+            bool chain = kind == "chains", ammo = kind == "ammo";
+            double w = chain ? 32 : ammo ? 54 : 43, h = chain ? 50 : w; if (ammo) y -= 6; // the tips of the rounds reach the rim of the energy, as in the game
+            string price = value < 0 ? "X" : value.ToString();
+            var badge = new Grid { ToolTip = label + " · " + price };
+            badge.Children.Add(new Image { Source = icon, Stretch = Stretch.Fill });
+            var number = (TextBlock)Number(price, up && normal > value, (ammo ? 20 : chain ? 21 : 22) * (price.Length > 1 ? .82 : 1));
+            if (ammo) number.RenderTransform = new TranslateTransform(w * (104 / 192.0 - .5), w * (110 / 192.0 - .5)); // the middle of the plate
+            number.Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 4, Color = Colors.Black, Opacity = 1 };
+            badge.Children.Add(number);
+            Put(canvas, badge, 11.5 - (ammo ? w * 104 / 192 : w / 2), y, w, h);
+            y += h + 2;
+        }
+
         public FrameworkElement Card(GCard c, bool up, int picture = 420)
         {
             up &= c.can_upgrade; var rare = RarityColor(c.rarity); var edge = Freeze(new SolidColorBrush(rare)); var v = new Canvas { Width = W, Height = H, SnapsToDevicePixels = false };
@@ -134,9 +167,14 @@ namespace Sts2Launcher
             var plate = new Border { CornerRadius = new CornerRadius(9), Background = edge, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(11, 1, 11, 2), Child = new TextBlock { Text = Words.Type(c.type) + (c.mp ? " · мережева гра" : ""), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Dark } };
             Put(v, new Grid { Children = { plate } }, 0, 193, W);
             // costs
-            if (c.cost != "") Put(v, new Grid { Children = { new Ellipse { Fill = _orb, Stroke = Dark, StrokeThickness = 2.5 }, new Ellipse { Margin = new Thickness(3), Stroke = Freeze(new SolidColorBrush(Color.FromArgb(110, 255, 255, 255))), StrokeThickness = 1 }, Number(up ? c.cost_up : c.cost, up && Less(c.cost_up, c.cost), 24) } }, -13, -11, 49, 49);
+            if (c.cost != "" && _energy != null) Put(v, new Grid { Children = { new Image { Source = _energy }, Number(up ? c.cost_up : c.cost, up && Less(c.cost_up, c.cost), 25) } }, -19, -17, 61, 61);
+            else if (c.cost != "") Put(v, new Grid { Children = { new Ellipse { Fill = _orb, Stroke = Dark, StrokeThickness = 2.5 }, new Ellipse { Margin = new Thickness(3), Stroke = Freeze(new SolidColorBrush(Color.FromArgb(110, 255, 255, 255))), StrokeThickness = 1 }, Number(up ? c.cost_up : c.cost, up && Less(c.cost_up, c.cost), 24) } }, -13, -11, 49, 49);
             var star = up ? c.star_up : c.star;
             if (star != "") Put(v, new Grid { Children = { _star != null ? new Image { Source = _star } : Star(40), Number(star, up && Less(c.star_up, c.star), 18) } }, -9, 41, 41, 41);
+            double y = star != "" ? 84 : 39;
+            Price(v, "chains", "Ланцюги", c.chains, c.chains_up, up, ref y);
+            Price(v, "steam", "Тиск", c.steam, c.steam_up, up, ref y);
+            Price(v, "ammo", "Набої", c.ammo, c.ammo_up, up, ref y);
             return v;
         }
         static bool Less(string a, string b) { int x, y; return int.TryParse(a, out x) && int.TryParse(b, out y) && x < y; }

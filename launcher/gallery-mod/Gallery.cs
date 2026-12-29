@@ -103,6 +103,17 @@ static class Export
         File.WriteAllText(Path.Combine(dir, "gallery.json"), Json.Stringify(o, " "));
     }
 
+    // Custom prices are exposed by the card models, independently of the vanilla star cost.
+    static int Price(CardModel card, string property)
+    {
+        try
+        {
+            var p = card.GetType().GetProperty(property);
+            if (p?.PropertyType == typeof(int)) return (int)p.GetValue(card);
+        }
+        catch (Exception ex) { Log(card.Id + " " + property + " " + ex.Message); }
+        return 0;
+    }
     static Dict Card(CardModel c, string dir)
     {
         var u = c.ToMutable(); bool can = u.IsUpgradable;
@@ -113,6 +124,9 @@ static class Export
         {
             ["id"] = c.Id.Entry, ["name"] = Text(c.Title), ["type"] = c.Type.ToString(), ["rarity"] = c.Rarity.ToString(), ["target"] = c.TargetType.ToString(),
             ["mp"] = c.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly, ["keywords"] = kw, ["can_upgrade"] = can,
+            ["chains"] = Price(c, "ChainCost"), ["chains_up"] = Price(u, "ChainCost"),
+            ["steam"] = Price(c, "SteamCost"), ["steam_up"] = Price(u, "SteamCost"),
+            ["ammo"] = Price(c, "AmmoCost"), ["ammo_up"] = Price(u, "AmmoCost"),
             ["cost"] = Cost(c), ["cost_up"] = Cost(u), ["star"] = Star(c), ["star_up"] = Star(u),
             ["text"] = Text(c.GetDescriptionForPile(PileType.None)), ["text_up"] = Text(u.GetDescriptionForPile(PileType.None)),
             ["img"] = f, ["tips"] = Tips(c.HoverTips), ["tips_up"] = Tips(u.HoverTips),
