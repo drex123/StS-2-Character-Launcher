@@ -36,7 +36,12 @@ namespace Sts2Launcher
         void DrawUkrainian()
         {
             foreach (CheckBox c in UaList.Children) c.IsChecked = L.Ukr.Has((string)c.Tag);
-            foreach (RadioButton r in FontList.Children) r.IsChecked = (string)r.Tag == L.Ukr.Font;
+            bool enabled = L.Ukr.CanPickFont;
+            FontPicker.IsEnabled = enabled;
+            FontPicker.Opacity = enabled ? 1 : 0.45;
+            FontPicker.ToolTip = enabled ? null : "Увімкни «Мод» або «Заміну», щоб вибрати шрифт.";
+            var selected = L.Ukr.Font;
+            foreach (RadioButton r in FontList.Children) r.IsChecked = (string)r.Tag == selected;
             UaLine.Text = L.Ukr.State(); UaLine.Visibility = UaLine.Text == "" ? Visibility.Collapsed : Visibility.Visible;
         }
         static readonly string[][] DriverList = { new[] { "", "Як у грі" }, new[] { "vulkan", "Vulkan" }, new[] { "d3d12", "DirectX 12" }, new[] { "opengl3", "OpenGL" } };
@@ -68,9 +73,9 @@ namespace Sts2Launcher
                 var c = new CheckBox { Tag = o[0], Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center, Content = Line(o[1], 14), ToolTip = o[2] }; AutomationProperties.SetName(c, "Український переклад: " + o[1]);
                 c.Click += async (s, e) => await TurnUkrainian(o[0], c.IsChecked == true); UaList.Children.Add(c);
             }
-            foreach (var f in new[] { new[] { "vatra", "Vatra Slab", "Проміжки між буквами, як в оригінальній грі" }, new[] { "vatra2", "Vatra Slab v2", "Проміжки між буквами, як у лаунчері" } })
+            foreach (var f in new[] { new[] { "vatra2", "Vatra Slab v2", "Основний. Збільшені проміжки між літерами" }, new[] { "vatra", "Vatra Slab", "Проміжки між буквами, як в оригінальній грі" }, new[] { "vatra3", "Vatra Slab v3", "Проміжки як на картах у лаунчері" } })
             {
-                var r = new RadioButton { Tag = f[0], GroupName = "font", Margin = new Thickness(0, 0, 6, 0), Content = f[1], ToolTip = "Шрифт у грі з модами. " + f[2] }; AutomationProperties.SetName(r, "Шрифт: " + f[1]);
+                var r = new RadioButton { Tag = f[0], GroupName = "font", Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 6, 0), Content = f[1], ToolTip = "Шрифт у грі з модами. " + f[2] }; AutomationProperties.SetName(r, "Шрифт: " + f[1]);
                 r.Click += async (s, e) => await Work(() => L.Ukr.PickFont(f[0], Say), "Шрифт " + f[1] + " буде з наступного запуску гри"); FontList.Children.Add(r);
             }
             foreach (var d in DriverList)
@@ -358,14 +363,85 @@ namespace Sts2Launcher
         {
             TakeSettings(); var risk = L.RunsAtRisk();
             if (risk.Count > 0 && !await Ask("Є незавершений забіг", "Він за вимкненого персонажа: " + string.Join(", ", risk) + ". Без нього цей забіг не вдасться продовжити.", "Усе одно запустити")) return;
-            await Work(async () => { await Prepare(); L.Start(false); }, "Запускаю гру з модами через Steam"); After();
+            await LaunchGame(false);
         }
-        async Task Prepare() { if (L.Set.Backup) { Say("Копіюю збереження…", -1); await Task.Run(() => L.Backup()); } await L.Apply(Say); }
         async void PlayClean(object s, RoutedEventArgs e)
         {
-            TakeSettings(); await Work(async () => { if (L.Set.Backup) { Say("Копіюю збереження…", -1); await Task.Run(() => L.Backup()); } L.Start(true); }, "Запускаю чисту гру через Steam"); After();
+            TakeSettings();
+            await LaunchGame(true);
         }
-        void After() { if (L.Set.CloseAfter && Status.Text.StartsWith("Запускаю")) Close(); }
+
+        void ShowLoading(bool visible)
+        {
+            LauncherSurface.IsEnabled = !visible;
+            LauncherSurface.Effect = visible ? new System.Windows.Media.Effects.BlurEffect { Radius = 12 } : null;
+            LoadingLayer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            LoadingRotation.BeginAnimation(RotateTransform.AngleProperty, visible
+                ? new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900)) { RepeatBehavior = RepeatBehavior.Forever }
+                : null);
+        }
+
+        async Task Prepare(bool clean)
+        {
+            if (L.Set.Backup) { Say("Копіюю збереження…", -1); await Task.Run(() => L.Backup()); }
+            if (!clean) await L.Apply(Say);
+        }
+
+        async Task LaunchGame(bool clean)
+        {
+            bool started = await Work(async () =>
+            {
+                ShowLoading(true);
+                try
+                {
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                    await Prepare(clean);
+                    if (!IsLoaded) return;
+                    var log = Path.Combine(L.UserData, "logs", "godot.log");
+                    var previous = File.GetLastWriteTimeUtc(log);
+                    L.Start(clean);
+                    await WaitForMenu(log, previous);
+                }
+                finally { ShowLoading(false); }
+            }, "Гру запущено");
+            if (started && IsLoaded && L.Set.CloseAfter) Close();
+        }
+
+        async Task WaitForMenu(string log, DateTime previous)
+        {
+            var clock = Stopwatch.StartNew();
+            bool seen = false;
+            while (IsLoaded && clock.Elapsed.TotalSeconds < 120)
+            {
+                await Task.Delay(400);
+                if (!Launcher.Running())
+                {
+                    if (seen) throw new Oops("Гра закрилася під час завантаження.");
+                    if (clock.Elapsed.TotalSeconds > 60) throw new Oops("Гра не запустилася. Перевір Steam і спробуй ще раз.");
+                    continue;
+                }
+                seen = true;
+                if (await Task.Run(() => MenuLoaded(log, previous))) return;
+            }
+        }
+
+        static bool MenuLoaded(string log, DateTime previous)
+        {
+            try
+            {
+                if (File.GetLastWriteTimeUtc(log) == previous) return false;
+                using (var file = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(file))
+                {
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                        if (line.Contains("[Startup] Time to main menu") || line.Contains("main menu loaded (complete)")) return true;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return false;
+        }
         async void Reload(object s, RoutedEventArgs e) { TakeSettings(); await Refresh(); await LookSelf(); }
         async void Navigate(object sender, RoutedEventArgs e)
         {
@@ -416,17 +492,18 @@ namespace Sts2Launcher
         }
         void ShowPublish(object s, RoutedEventArgs e) { TakeSettings(); new PublishWindow(L) { Owner = this }.ShowDialog(); }
 
-        // --ukrainian mod|replace|both|off: pick the translation; --font vatra|vatra2; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
+        // --ukrainian mod|replace|both|off: pick the translation; --font vatra|vatra2|vatra3; --apply: do everything "Play" does except starting the game; --start-mods, --start-clean: start it; --shot <png> [settings|publish]: picture of the window
         async Task Script()
         {
             int i;
             if ((i = Array.IndexOf(_args, "--ukrainian")) >= 0) foreach (var w in new[] { Ukrainian.Mod, Ukrainian.Replace }) { bool on = _args[i + 1] == w || _args[i + 1] == "both"; if (L.Ukr.Has(w) != on) await TurnUkrainian(w, on); }
             if ((i = Array.IndexOf(_args, "--font")) >= 0) { await Work(() => L.Ukr.PickFont(_args[i + 1], Say), "font"); DrawUkrainian(); }
-            if (_args.Contains("--apply")) await Work(Prepare, "applied");
+            if (_args.Contains("--apply")) await Work(() => Prepare(false), "applied");
             if ((i = Array.IndexOf(_args, "--shot")) >= 0)
             {
                 FrameworkElement w = this; if (_args.Contains("small")) { Width = MinWidth; Height = MinHeight; } if (_args.Contains("wide")) { Width = 1900; Height = 1000; } await Task.Delay(100); if (_args.Contains("settings")) Navigate(SettingsButton, null); PublishWindow p = null; if (_args.Contains("options")) Navigate(OptionsButton, null); if (_args.Contains("ask")) _ = Ask("Видалити файли персонажа «Северин»?", "Версію 0.7.0 буде стерто з гри. Збереження лишаться.", "Видалити");
                     int at = Array.IndexOf(_args, "hero"); if (at > 0) { OpenHero(L.Heroes.First(x => x.id == _args[at + 1])); await _hero.Script(_args); } if (_args.Contains("publish")) { p = new PublishWindow(L); p.Show(); w = p; }
+                if (_args.Contains("loading")) ShowLoading(true);
                 await Task.Delay(900); var c = (FrameworkElement)((Window)w).Content; var r = new RenderTargetBitmap((int)w.ActualWidth, (int)w.ActualHeight, 96, 96, PixelFormats.Pbgra32); var v = new DrawingVisual();
                 using (var d = v.RenderOpen()) { d.DrawRectangle(Background, null, new Rect(0, 0, w.ActualWidth, w.ActualHeight)); d.DrawRectangle(new VisualBrush(c) { Stretch = Stretch.None }, null, new Rect(c.Margin.Left, c.Margin.Top, c.ActualWidth, c.ActualHeight)); }
                 r.Render(v); var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(r)); using (var f = File.Create(_args[i + 1])) png.Save(f);

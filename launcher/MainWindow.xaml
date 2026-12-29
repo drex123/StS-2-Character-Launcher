@@ -2,6 +2,7 @@
         Title="Slay the Spire 2: лаунчер" Width="1240" Height="800" MinWidth="940" MinHeight="620" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" Icon="icon.ico" WindowStartupLocation="CenterScreen" FontFamily="{StaticResource Ui}" FontSize="14.5" UseLayoutRounding="True">
   <WindowChrome.WindowChrome><WindowChrome CaptionHeight="58" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
   <Grid x:Name="Root" Background="{StaticResource Bg}">
+    <Grid x:Name="LauncherSurface">
     <Canvas x:Name="Sky" ClipToBounds="True" IsHitTestVisible="False"/>
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -32,9 +33,9 @@
                 <TextBlock Style="{StaticResource Small}" FontSize="12.5" Margin="0,0,0,4" Text="Український переклад"/>
                 <WrapPanel>
                   <StackPanel x:Name="UaList" Orientation="Horizontal" Margin="0,2,0,2"/>
-                  <StackPanel Orientation="Horizontal" Margin="0,2,0,2">
+                  <StackPanel x:Name="FontPicker" Orientation="Horizontal" Margin="0,2,0,2" IsEnabled="False" Opacity="0.45" ToolTipService.ShowOnDisabled="True">
                     <TextBlock Style="{StaticResource Small}" Text="Шрифт" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <StackPanel x:Name="FontList" Orientation="Horizontal"/>
+                    <WrapPanel x:Name="FontList" Orientation="Horizontal"/>
                   </StackPanel>
                 </WrapPanel>
                 <TextBlock x:Name="UaLine" Style="{StaticResource Small}" FontSize="12.5" Margin="0,4,6,0" MaxWidth="440" HorizontalAlignment="Left" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
@@ -81,7 +82,7 @@
             <TextBlock Style="{StaticResource H}" Text="Лаунчер"/>
             <CheckBox x:Name="SelfBox" Content="Автооновлення лаунчера (під час його запуску)" Margin="0,0,0,8"/>
             <TextBlock x:Name="SelfLine" Style="{StaticResource Small}"/>
-            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Vatra Slab 1.5 (SIL OFL 1.1)"/>
+            <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Український переклад: mikroarhitektura (CC BY 4.0), зі змінами. Шрифт: Vatra Slab (SIL OFL 1.1)"/>
           </StackPanel>
         </ScrollViewer>
         <Grid x:Name="HeroHost" Visibility="Collapsed"/>
@@ -102,6 +103,18 @@
           </StackPanel>
         </Grid>
       </Border>
+    </Grid>
+    </Grid>
+    <Grid x:Name="LoadingLayer" Background="#92100B17" Visibility="Collapsed">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid Width="56" Height="56" Margin="0,0,0,18">
+          <Ellipse Stroke="#38EDBE62" StrokeThickness="4" Margin="3"/>
+          <Path Data="M 28,5 A 23,23 0 0 1 51,28" Stroke="{StaticResource Gold}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+            <Path.RenderTransform><RotateTransform x:Name="LoadingRotation" CenterX="28" CenterY="28"/></Path.RenderTransform>
+          </Path>
+        </Grid>
+        <TextBlock Text="Завантаження гри…" FontFamily="{StaticResource Big}" FontWeight="Bold" FontSize="28" Foreground="{StaticResource Text}" AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel>
     </Grid>
     <Grid x:Name="Modal" Visibility="Collapsed"/>
   </Grid>

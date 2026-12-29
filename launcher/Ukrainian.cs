@@ -13,7 +13,7 @@ namespace Sts2Launcher
     public class UaRelease { public int format = 1; public string version = "", game = "", file = "", sha256 = "", author = "", link = ""; public long size; }
     /// <summary>Lies beside the installed texts, in either way: what the launcher has put there.</summary>
     public class UaMark { public string version = "", game = ""; public List<string> mods = new List<string>(); }
-    /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0"), and the font: "vatra" (also empty, as launchers before 1.9.0 wrote it) or "vatra2"; anything else, also no choice and the former "roboto", is "vatra2". Our mods read the font from here too (Font.cs).</summary>
+    /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0"), and the font: "vatra" (also empty, as launchers before 1.9.0 wrote it) or "vatra2" or "vatra3"; anything else, also no choice and the former "roboto", is "vatra2". Our mods read the font from here too (Font.cs).</summary>
     public class UaMemory { public string before = "", wrote = "", kept = "", todo = null, font = null; }
 
     /// <summary>The Ukrainian translation. Two ways, separate or together: a mod with a language of its own (only in the game with mods), and texts in place of the Russian ones (always).</summary>
@@ -93,11 +93,13 @@ namespace Sts2Launcher
         /// <summary>The player turns one way on or off; the other stays as it is.</summary>
         public Task Turn(string way, bool on, Action<string, double> say) => way == Mod ? Set(on, null, true, say) : Set(null, on, true, say);
 
-        /// <summary>"vatra2" (Vatra Slab with the gaps of the launcher) or "vatra" (Vatra Slab with the gaps of the game); works from the next start with mods.</summary>
+        /// <summary>Original tracking, v2 or launcher card metrics (v3); works from the next start with mods.</summary>
+        public bool CanPickFont => HasMod || HasReplace;
         public string Font => Known(Memory.font);
-        static string Known(string font) => font == "vatra" || font == "" ? "vatra" : "vatra2";
+        static string Known(string font) => font == "vatra3" ? "vatra3" : font == "vatra" || font == "" ? "vatra" : "vatra2";
         public async Task PickFont(string font, Action<string, double> say)
         {
+            if (!CanPickFont) throw new Oops("Увімкни «Мод» або «Заміну», щоб вибрати шрифт.");
             var m = Memory; m.font = Known(font); Remember(m);
             if (HasReplace && Directory.Exists(Path.Combine(L.Mods, HandFont))) await Set(null, true, false, say); // a font mod put in by hand knows nothing of the choice: ours goes in its place
         }
@@ -107,11 +109,15 @@ namespace Sts2Launcher
         {
             var todo = Memory.todo; if (todo != null) { await Set(Part(todo, Mod), Part(todo, Replace), true, say); return true; }
             if (News == null) return false; UaMark a = Mark(Mod), b = Mark(Replace);
-            bool mod = a != null && (Files.Compare(News.version, a.version) > 0 || !Fresh()), replace = b != null && Files.Compare(News.version, b.version) > 0;
+            bool mod = a != null && (Files.Compare(News.version, a.version) > 0 || !Fresh()), replace = b != null && (Files.Compare(News.version, b.version) > 0 ||
+                (b.mods?.Contains("UkrainianFont") == true && !Fresh("UkrainianFont.dll", "UkrainianFont")));
             if (!mod && !replace) return false; await Set(mod ? true : (bool?)null, replace ? true : (bool?)null, false, say); return true;
         }
         static bool? Part(string todo, string way) => todo.Contains(way + "=1") ? true : todo.Contains(way + "=0") ? false : (bool?)null;
-        bool Fresh() { using (var a = typeof(Launcher).Assembly.GetManifestResourceStream(Dll)) using (var b = new MemoryStream()) { a.CopyTo(b); return b.ToArray().SequenceEqual(File.ReadAllBytes(Path.Combine(ModDir, Dll))); } }
+        bool Fresh(string dll = Dll, string id = ModId) {
+            string file = Path.Combine(L.Mods, id, dll);
+            if (!File.Exists(file)) return false;
+            using (var a = typeof(Launcher).Assembly.GetManifestResourceStream(dll)) using (var b = new MemoryStream()) { a.CopyTo(b); return b.ToArray().SequenceEqual(File.ReadAllBytes(file)); } }
 
         /// <summary>true: put there or renew, false: take away, null: leave alone.</summary>
         async Task Set(bool? mod, bool? replace, bool language, Action<string, double> say)
@@ -122,6 +128,7 @@ namespace Sts2Launcher
             {
                 var p = mod == true || replace == true ? await Get(temp, say) : null; L.Ready();
                 var mark = Mark(Replace); var memory = Memory; bool ours = Ours, manual = !ours && LooksUkrainian(Rus), hadMod = HasMod, had = hadMod || ours || manual;
+                if (mod == true || replace == true) memory.font = Known(memory.font);
                 if (memory.todo == null && !had) { memory.before = Language() ?? "eng"; memory.kept = ""; }
                 if (memory.before == "" || memory.before == "ukr") memory.before = "eng";
                 if (memory.todo == null && manual && !hadMod) { memory.before = "eng"; memory.kept = ""; } // under a hand-made replacement the Russian choice meant Ukrainian
@@ -144,8 +151,18 @@ namespace Sts2Launcher
                 }
                 if (replace == true)
                 {
+                    if (!p.Mods.Any(id => Same(id, "UkrainianFont"))) p.Mods.Add("UkrainianFont");
                     foreach (var id in p.Mods)
                     {
+                        // Keep both translation modes in sync even with a cached text archive.
+                        if (Same(id, "UkrainianFont"))
+                        {
+                            var folder = Path.Combine(p.Dir, "mods", id);
+                            Directory.CreateDirectory(folder);
+                            Launcher.Embedded("VatraSlab-LICENSE.txt", folder);
+                            Launcher.Embedded("UkrainianFont.dll", folder);
+                            Launcher.Embedded("UkrainianFont.json", folder);
+                        }
                         var there = Path.Combine(L.Mods, id); if (Directory.Exists(there) && moves.All(m => m[0] != there)) moves.Add(new[] { there, Path.Combine(temp, "old-" + id) });
                         moves.Add(new[] { Path.Combine(p.Dir, "mods", id), there }); new_.mods.Add(id);
                     }
@@ -201,7 +218,7 @@ namespace Sts2Launcher
         public void Starting(bool clean)
         {
             if (Broken || !HasMod && !HasReplace) return; var m = Memory; var now = Language(); if (!Free(now, m)) return;
-            var want = Want(clean, m); if (want != now) Speak(want); if (m.wrote != want) { m.wrote = want; Remember(m); }
+            var want = Want(clean, m); if (want != now) Speak(want); if (m.wrote != want || m.font != Known(m.font)) { m.wrote = want; m.font = Known(m.font); Remember(m); }
         }
     }
 }
