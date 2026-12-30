@@ -13,7 +13,7 @@ The launcher and the studio have a Ukrainian interface, so this page gives the U
 |---|---|---|---|
 | <img src="characters/Kaidannyk/preview.png" width="220"> | **The Chainbearer** | 0.8.7 | A prisoner in a ragged robe. His chains either protect him or bind and tear his enemies. 91 cards, his own relics and potions. |
 | <img src="characters/Kotlyar/preview.png" width="220"> | **The Boilermaker** | 0.8.18 | Empty plate armor with a steam engine on its back and a gun under its arm. Pressure strengthens every hit, Ammo is spent on Shots. 86 cards, 9 relics, 3 potions. |
-| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.10 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
+| <img src="characters/Severyn/preview.jpg" width="220"> | **Severyn** | 0.9.12 | A vampire nobleman with two forms. He wounds his enemies, drinks their blood and lets out the beast within. 91 cards, 9 relics, 3 potions. |
 <!-- /characters -->
 
 ## How to play
