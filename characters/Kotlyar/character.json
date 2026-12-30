@@ -1,26 +1,26 @@
 {
   "id": "Kotlyar",
   "name": "Котляр",
-  "version": "0.8.18",
+  "version": "0.8.19",
   "author": "Kotlyar mod project",
-  "description": "Порожні лати з паровою машиною на спині й гарматою під рукою. Тиск посилює кожен удар, Набої потрібні для пострілів. 86 карт, 9 реліквій, 3 зілля.",
+  "description": "Порожні лати з паровою машиною на спині й гарматою під рукою. Тиск посилює кожен удар, Набої потрібні для пострілів. 91 карта, 9 реліквій, 3 зілля.",
   "image": "characters/Kotlyar/preview.png",
   "character_id": "KOTLYAR",
   "min_game_version": "0.115.0",
-  "sha256": "a887af7784f24a35de50cb0f0ed36c7662802ea19220f4a5ed58683aa17f7829",
-  "size": 106659656,
+  "sha256": "44862ede11dc0ecd909579f66b41768d73f48f222e7f64faf9eacf3357e52f89",
+  "size": 111335324,
   "parts": [
-    "characters/Kotlyar/Kotlyar-0.8.18.zip.001",
-    "characters/Kotlyar/Kotlyar-0.8.18.zip.002",
-    "characters/Kotlyar/Kotlyar-0.8.18.zip.003"
+    "characters/Kotlyar/Kotlyar-0.8.19.zip.001",
+    "characters/Kotlyar/Kotlyar-0.8.19.zip.002",
+    "characters/Kotlyar/Kotlyar-0.8.19.zip.003"
   ],
   "replaces": [],
   "gallery": {
     "data": "characters/Kotlyar/gallery.zip",
-    "data_sha256": "d0806d66a5c06654b5dcffcaab3b7c3701c78ef756d004a5139920aadd892eaa",
+    "data_sha256": "b6e2e22b7617f40477be94bd46f99eb747aa6dfa11c0d5d02a1578490e63f4b7",
     "motion": "characters/Kotlyar/motion.zip",
     "motion_sha256": "a92f8fe40e455fd90be616d8596c9079d1bb55550fb38611d6b8d07208aa8f60",
-    "data_size": 5002671,
+    "data_size": 5230432,
     "motion_size": 20251312
   }
 }
