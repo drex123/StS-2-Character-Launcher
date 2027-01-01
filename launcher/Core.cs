@@ -26,6 +26,8 @@ namespace Sts2Launcher
         public List<string> parts = new List<string>();
         /// <summary>Mod ids this character had before it was renamed.</summary>
         public List<string> replaces = new List<string>();
+        /// <summary>Game versions it has a library for, see Builds. Empty: one library for min_game_version and newer. An older launcher looks at min_game_version alone.</summary>
+        public List<string> builds = new List<string>();
         /// <summary>The repository it was read from.</summary>
         [ScriptIgnore] public string From = "";
         /// <summary>Cards, items and animations for the character's page. Null when the author has not published them.</summary>
@@ -219,6 +221,16 @@ namespace Sts2Launcher
         {
             try { return ((string)Json.Map(File.ReadAllText(Path.Combine(Set.Game, "release_info.json")))["version"]).TrimStart('v'); } catch { return ""; }
         }
+        /// <summary>For the eye only: the chosen Steam branch. What to install is decided by the version itself.</summary>
+        public string Branch()
+        {
+            try
+            {
+                var file = Path.GetFullPath(Path.Combine(Set.Game, @"..\..\appmanifest_" + AppId + ".acf")); if (!File.Exists(file)) return "";
+                var key = Regex.Match(File.ReadAllText(file), "\"BetaKey\"\\s+\"([^\"]*)\"").Groups[1].Value; return key == "" || key == "public" ? " (звичайна)" : " (бета)";
+            }
+            catch { return ""; }
+        }
         public static bool Running() => Process.GetProcessesByName("SlayTheSpire2").Length > 0;
         public void Ready()
         {
@@ -317,7 +329,7 @@ namespace Sts2Launcher
             c.characters = c.characters.Where(h => h != null && Files.GoodId(h.id) && h.parts != null && h.parts.Count > 0 && h.parts.All(Files.GoodPath) && (string.IsNullOrEmpty(h.image) || Files.GoodPath(h.image))).ToList();
             // the launcher's own mods cannot come from outside
             c.characters = c.characters.Where(h => !Same(h.id, OptionsMod) && !Same(h.id, OldUnlock) && !Ukrainian.Own(h.id)).GroupBy(h => h.id.ToLowerInvariant()).Select(g => g.First()).ToList();
-            foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.From = repo; var g = h.gallery; if (g != null && (!Files.GoodPath(g.data) || g.data_sha256 == null || !Regex.IsMatch(g.data_sha256, "^[0-9a-fA-F]{64}$") || !string.IsNullOrEmpty(g.motion) && !Files.GoodPath(g.motion))) h.gallery = null; else if (g != null) g.motion = g.motion ?? ""; }
+            foreach (var h in c.characters) { h.image = h.image ?? ""; h.name = string.IsNullOrWhiteSpace(h.name) ? h.id : h.name; h.version = h.version ?? ""; h.description = h.description ?? ""; h.replaces = h.replaces ?? new List<string>(); h.builds = (h.builds ?? new List<string>()).Where(Builds.Good).ToList(); h.From = repo; var g = h.gallery; if (g != null && (!Files.GoodPath(g.data) || g.data_sha256 == null || !Regex.IsMatch(g.data_sha256, "^[0-9a-fA-F]{64}$") || !string.IsNullOrEmpty(g.motion) && !Files.GoodPath(g.motion))) h.gallery = null; else if (g != null) g.motion = g.motion ?? ""; }
             return c;
         }
         public string ImageFile(Hero h) => Path.Combine(Cache, Plain(h.From) + "-" + h.id + "-" + Plain(h.version) + Path.GetExtension(h.image));
@@ -335,7 +347,7 @@ namespace Sts2Launcher
                 var fresh = Path.Combine(temp, h.id);
                 await Task.Run(() => Unzip(zip, fresh));
                 if (!File.Exists(Path.Combine(fresh, h.id + ".json"))) throw new Oops($"В архіві персонажа «{h.name}» немає файла {h.id}.json.");
-                Ready();
+                Builds.Use(fresh, h.id, GameVersion()); Ready();
                 var old = Installed().FirstOrDefault(m => m.Id == h.id); string keep = null;
                 if (old != null && CarryLook(old.Dir, fresh)) Files.Log("kept the player's interface of " + h.id); // before anything is moved: an error leaves the old version whole
                 if (old != null)
@@ -395,7 +407,9 @@ namespace Sts2Launcher
         public bool HasUpdate(Hero h, InstalledMod m) => m != null && Files.Compare(h.version, m.Version) > 0;
 
         /// <summary>The character does not ask for a newer game than the installed one.</summary>
-        public bool Fits(Hero h) { var game = GameVersion(); return game == "" || string.IsNullOrEmpty(h.min_game_version) || Files.Compare(game, h.min_game_version) >= 0; }
+        public bool Fits(Hero h) { var game = GameVersion(); return h.builds.Count > 0 ? Builds.Pick(h.builds, game) != null : game == "" || string.IsNullOrEmpty(h.min_game_version) || Files.Compare(game, h.min_game_version) >= 0; }
+        /// <summary>The game version it asks for, in words.</summary>
+        public static string Needs(Hero h) => h.builds.Count > 0 ? Builds.Words(h.builds) : h.min_game_version + " або новіша";
         /// <summary>Installed, ticked characters with a newer version that suits this game.</summary>
         public List<Hero> Pending()
         {
@@ -447,7 +461,29 @@ namespace Sts2Launcher
             }
             say("Готую моди", 1);
             foreach (var m in Installed().Where(m => m.Id != OptionsMod && !Ukrainian.Own(m.Id))) Turn(m, Wanted(m.Id, m.On));
-            WriteOptions();
+            Suit(); WriteOptions();
+        }
+        /// <summary>The game may have moved between the stable version and the beta since the last start: gives every mod that is on the library for the present one.</summary>
+        void Suit()
+        {
+            var game = GameVersion();
+            foreach (var m in Installed().Where(m => m.On))
+                try { if (Builds.Use(m.Dir, m.Id, game)) Files.Log($"{m.Id}: library for the game {game}"); }
+                catch (Exception e) { Files.Log("builds " + m.Id + ": " + e); throw new Oops($"Не вдалося підготувати «{m.Name}» до версії гри {game}. Закрий гру й спробуй ще раз."); }
+        }
+        /// <summary>A helper mod of the launcher. Besides the usual library it may carry others, named "(game versions)~(id).dll", see Builds.</summary>
+        public void Helper(string id, string dir)
+        {
+            Embedded(id + ".json", dir); var name = Library(id);
+            using (var from = typeof(Launcher).Assembly.GetManifestResourceStream(name)) using (var to = File.Create(Path.Combine(dir, id + ".dll"))) from.CopyTo(to);
+            if (name.Contains("~")) Builds.Ask(Path.Combine(dir, id + ".json"), name.Split('~')[0]);
+        }
+        /// <summary>The resource with the library of a helper mod for the present game. Where none suits it is the newest: the manifest then keeps the game from loading it.</summary>
+        public string Library(string id)
+        {
+            const string newest = "0.115.0"; // as in the manifests
+            var others = typeof(Launcher).Assembly.GetManifestResourceNames().Where(n => n.EndsWith("~" + id + ".dll")).Select(n => n.Split('~')[0]).ToList();
+            var range = Builds.Pick(others.Concat(new[] { newest }), GameVersion()); return range == null || range == newest ? id + ".dll" : range + "~" + id + ".dll";
         }
         public static void Embedded(string name, string dir) { using (var from = typeof(Launcher).Assembly.GetManifestResourceStream(name)) using (var to = File.Create(Path.Combine(dir, name))) from.CopyTo(to); }
         void WriteOptions()
@@ -456,8 +492,7 @@ namespace Sts2Launcher
             if (Set.Options.Count == 0) { if (have != null) Turn(have, false); return; }
             if (have != null) Turn(have, true);
             var dir = Path.Combine(Mods, OptionsMod); Directory.CreateDirectory(dir);
-            foreach (var n in new[] { "LauncherOptions.dll", "LauncherOptions.json" })
-                Embedded(n, dir);
+            Helper(OptionsMod, dir);
             File.WriteAllLines(Path.Combine(dir, "options.txt"), Set.Options);
         }
         /// <summary>The older one-purpose mod would override the tick for characters: replace it with that tick, once.</summary>

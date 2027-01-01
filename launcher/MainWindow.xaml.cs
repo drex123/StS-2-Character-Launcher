@@ -221,7 +221,7 @@ namespace Sts2Launcher
             Say("Перевіряю оновлення персонажів…", -1); await Task.WhenAll(L.Load(), L.Ukr.Look()); _checked = DateTime.Now; _note = ""; _waiting = false;
             var news = L.Pending(); var here = L.Installed();
             var rest = L.Heroes.Where(h => !news.Contains(h) && L.HasUpdate(h, here.FirstOrDefault(m => m.Id == h.id))).ToList(); // unticked, or made for a newer game
-            string later = rest.Count == 0 ? "" : "Не оновлюються самі: " + string.Join(", ", rest.Select(h => h.name + (L.Fits(h) ? " (без галочки)" : " (потрібна новіша гра)"))) + ".";
+            string later = rest.Count == 0 ? "" : "Не оновлюються самі: " + string.Join(", ", rest.Select(h => h.name + (L.Fits(h) ? " (без галочки)" : " (потрібна інша версія гри)"))) + ".";
             if (news.Count == 0)
             {
                 if (later != "") _note = later;
@@ -231,7 +231,7 @@ namespace Sts2Launcher
             else if (!L.Set.Update) _note = "Є оновлення: " + string.Join(", ", news.Select(h => h.name + " " + h.version));
             else if (Launcher.Running()) { _waiting = true; _note = "Є оновлення: " + string.Join(", ", news.Select(h => h.name)) + ". Встановлю, коли гру буде закрито."; }
             else _note = await L.UpdateAll(Say);
-            if ((L.Set.Update || L.Ukr.Broken) && !Launcher.Running()) try { if (await L.Ukr.Update(Say)) _note = ("Оновлено український переклад. " + _note).Trim(); } catch (Exception e) { Files.Log("translation: " + e); }
+            if ((L.Set.Update || L.Ukr.Broken || L.Ukr.Moved) && !Launcher.Running()) try { if (await L.Ukr.Update(Say)) _note = ("Оновлено український переклад. " + _note).Trim(); } catch (Exception e) { Files.Log("translation: " + e); }
         }, null, quiet);
         /// <summary>The button under a character: look for a newer version of this one and install it, whatever the tick says.</summary>
         async Task CheckOne(Hero h) => await Work(async () =>
@@ -275,7 +275,7 @@ namespace Sts2Launcher
         {
             var here = L.Installed(); var ver = L.GameVersion();
             GameLine.ToolTip = L.Set.Game;
-            GameLine.Text = Launcher.IsGame(L.Set.Game) ? $"Версія гри {ver}" : "Гру не знайдено. Вкажи її теку в налаштуваннях.";
+            GameLine.Text = Launcher.IsGame(L.Set.Game) ? $"Версія гри {ver}{L.Branch()}" : "Гру не знайдено. Вкажи її теку в налаштуваннях.";
             CheckedLine.Text = _checked == default(DateTime) ? "" : $"Перевірено о {_checked:HH:mm}";
             Authors.Children.Clear(); Others.Children.Clear(); if (_hero != null) { var now = L.Heroes.FirstOrDefault(x => x.id == _hero.H.id && x.From == _hero.H.From); _hero.Head(now ?? _hero.H); }
 
@@ -316,7 +316,7 @@ namespace Sts2Launcher
         {
             var m = Here(h); bool up = L.HasUpdate(h, m); var rival = L.Rival(h); var t = Small(m == null ? $"Не встановлено · {Math.Max(1, h.size / 1048576)} МБ" : up ? $"Встановлено {m.Version}, є {h.version}" : $"Встановлено {m.Version}");
             if (up) t.Foreground = (Brush)FindResource("Gold");
-            if (rival != null) t.Text = $"Мод із таким самим ідентифікатором ({h.id}) вже є в автора {rival.Author}. Разом вони не працюють."; else if (!L.Fits(h)) t.Text += $" · потрібна гра {h.min_game_version} або новіша"; if (rival != null || !L.Fits(h)) t.Foreground = (Brush)FindResource("Gold"); return t;
+            if (rival != null) t.Text = $"Мод із таким самим ідентифікатором ({h.id}) вже є в автора {rival.Author}. Разом вони не працюють."; else if (!L.Fits(h)) t.Text += $" · потрібна гра {Launcher.Needs(h)}"; if (rival != null || !L.Fits(h)) t.Foreground = (Brush)FindResource("Gold"); return t;
         }
         CheckBox Switch(Hero h, string label)
         {
@@ -373,6 +373,7 @@ namespace Sts2Launcher
         async Task Prepare(bool clean)
         {
             if (L.Set.Backup) { Say("Копіюю збереження…", -1); await Task.Run(() => L.Backup()); }
+            if (L.Ukr.Moved) try { await L.Ukr.Update(Say); } catch (Exception e) { Files.Log("translation: " + e); } // the texts in place of the Russian ones work in the clean game too
             if (!clean) await L.Apply(Say);
         }
 

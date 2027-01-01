@@ -64,8 +64,10 @@ static class AllModes
 {
     public static readonly HashSet<string> Ids = new()
     {
-        EpochModel.GetId<DailyRunEpoch>(), EpochModel.GetId<BlitzEpoch>(),
-        EpochModel.GetId<CustomAndSeedsEpoch>(), EpochModel.GetId<DreadEpoch>(),
+        EpochModel.GetId<DailyRunEpoch>(), EpochModel.GetId<CustomAndSeedsEpoch>(),
+#if !STABLE // the stable game has neither these modes nor the Fool yet
+        EpochModel.GetId<BlitzEpoch>(), EpochModel.GetId<DreadEpoch>(),
+#endif
     };
     static void Postfix(string epochId, ref bool __result)
     {
@@ -91,11 +93,15 @@ static class AllAscensions
     {
         [AccessTools.PropertyGetter(typeof(CharacterStats), "MaxAscension")] = AccessTools.Method(typeof(AllAscensions), nameof(Single)),
         [AccessTools.PropertyGetter(typeof(ProgressState), "MaxMultiplayerAscension")] = AccessTools.Method(typeof(AllAscensions), nameof(Multi)),
+#if !STABLE
         [AccessTools.PropertyGetter(typeof(ProgressState), "MaxBlitzAscension")] = AccessTools.Method(typeof(AllAscensions), nameof(Blitz)),
+#endif
     };
     static int Single(CharacterStats s) => Ticked.Ascensions ? 10 : s.MaxAscension;
     static int Multi(ProgressState p) => Ticked.Ascensions ? 10 : p.MaxMultiplayerAscension;
+#if !STABLE
     static int Blitz(ProgressState p) => Ticked.Ascensions ? 5 : p.MaxBlitzAscension;
+#endif
 
     static IEnumerable<MethodBase> TargetMethods()
     {
@@ -103,9 +109,13 @@ static class AllAscensions
         {
             typeof(StartRunLobby), typeof(JoinFlow), typeof(NAscensionPanel), typeof(NCharacterSelectScreen),
             typeof(MegaCrit.Sts2.Core.Nodes.Screens.CustomRun.NCustomRunScreen),
+#if !STABLE
             typeof(MegaCrit.Sts2.Core.Nodes.Screens.Blitz.NBlitzScreen),
+#endif
             typeof(MegaCrit.Sts2.Core.Nodes.Screens.DailyRun.NDailyRunScreen),
+#if !STABLE
             typeof(MegaCrit.Sts2.Core.Nodes.Screens.Dread.NDreadScreen),
+#endif
         };
         var flags = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         foreach (var type in roots.Concat(roots.SelectMany(t => t.GetNestedTypes(flags))))
@@ -149,7 +159,10 @@ static class AllContent
         var heroes = new HashSet<string>
         {
             EpochModel.GetId<Silent1Epoch>(), EpochModel.GetId<Regent1Epoch>(), EpochModel.GetId<Necrobinder1Epoch>(),
-            EpochModel.GetId<Defect1Epoch>(), EpochModel.GetId<Fool1Epoch>(),
+            EpochModel.GetId<Defect1Epoch>(),
+#if !STABLE
+            EpochModel.GetId<Fool1Epoch>(),
+#endif
         };
         foreach (string id in EpochModel.AllEpochIds)
             if (!heroes.Contains(id)) ____unlockedEpochIds.Add(id);

@@ -28,6 +28,7 @@ namespace Sts2Launcher
             if (man == null) throw new Oops("У теці мода немає файла .json з полями id та version.");
             if (!Files.GoodId(id)) throw new Oops("Ідентифікатор мода може містити лише латинські літери, цифри, «_» та «-».");
             if (!File.Exists(Path.Combine(modDir, id + ".json"))) throw new Oops($"Файл опису мода має називатися {id}.json.");
+            var builds = Builds.In(modDir); if (builds.Count > 0 && Builds.Use(modDir, id, "")) man = Json.Map(File.ReadAllText(Path.Combine(modDir, id + ".json"))); // older launchers install what lies beside the manifest: the newest
             Func<string, string> get = k => man.ContainsKey(k) ? man[k] as string ?? "" : "";
             var version = get("version"); if (!Files.GoodPath(version)) throw new Oops("Неправильний номер версії: " + version);
             var dir = Path.Combine(repo, "characters", id); Directory.CreateDirectory(dir); var info = Path.Combine(dir, "character.json");
@@ -42,7 +43,7 @@ namespace Sts2Launcher
                 {
                     id = id, version = version, author = get("author"), min_game_version = get("min_game_version"), character_id = string.IsNullOrEmpty(old?.character_id) ? id.ToUpperInvariant() : old.character_id,
                     name = name != "" ? name : get("name") != "" ? get("name") : id, description = description != "" ? description : old != null ? old.description : get("description"),
-                    sha256 = Files.Hash(temp), size = new FileInfo(temp).Length, image = old?.image ?? "", replaces = old?.replaces ?? new List<string>(), gallery = old?.gallery
+                    sha256 = Files.Hash(temp), size = new FileInfo(temp).Length, image = old?.image ?? "", replaces = old?.replaces ?? new List<string>(), builds = builds, gallery = old?.gallery
                 };
                 foreach (var f in Directory.GetFiles(dir, id + "-*.zip.*")) File.Delete(f); // parts of the previous version, git keeps them in its history
                 using (var from = File.OpenRead(temp))

@@ -9,10 +9,10 @@ using System.Threading.Tasks;
 
 namespace Sts2Launcher
 {
-    /// <summary>translation.json in the launcher's repository: the newest Ukrainian texts. The archive holds texts/*.json, one flat table per file, and may hold mods/(id)/, needed only by the replacement.</summary>
+    /// <summary>translation.json in the launcher's repository: the newest Ukrainian texts. The archive holds texts/*.json, one flat table per file, and may hold mods/(id)/, needed only by the replacement, and builds/(game versions)/texts/*.json, see Builds: the texts that are different in another version of the game.</summary>
     public class UaRelease { public int format = 1; public string version = "", game = "", file = "", sha256 = "", author = "", link = ""; public long size; }
-    /// <summary>Lies beside the installed texts, in either way: what the launcher has put there.</summary>
-    public class UaMark { public string version = "", game = ""; public List<string> mods = new List<string>(); }
+    /// <summary>Lies beside the installed texts, in either way: what the launcher has put there. build: the folder in builds the texts were completed from, empty for the newest game; on: the game's version at that time.</summary>
+    public class UaMark { public string version = "", game = "", build = "", on = ""; public List<string> mods = new List<string>(); }
     /// <summary>In the game's data folder, so that every copy of the launcher sees the same: the player's language before the translation, the last one that the launcher wrote, the player's own texts that were moved away, a step that was cut short ("mod=1,replace=0").</summary>
     public class UaMemory { public string before = "", wrote = "", kept = "", todo = null; }
 
@@ -20,7 +20,7 @@ namespace Sts2Launcher
     public class Ukrainian
     {
         public const string ModId = "UkrainianLanguage", Mod = "mod", Replace = "replace", HandFont = "UkrainianType";
-        const string MarkFile = "launcher-ukrainian.txt", List = "translation.json", Dll = ModId + ".dll", Manifest = ModId + ".json";
+        const string MarkFile = "launcher-ukrainian.txt", List = "translation.json", Dll = ModId + ".dll";
         readonly Launcher L; public UaRelease News;
         public Ukrainian(Launcher l) { L = l; }
 
@@ -55,7 +55,7 @@ namespace Sts2Launcher
         {
             if (Broken) return "Минуле встановлення не завершилося. Лаунчер закінчить його, коли гру буде закрито.";
             if (HasMod && Mark(Mod) == null) return "«Мод» пошкоджено: вимкни й увімкни його.";
-            var game = L.GameVersion(); var old = new[] { Mark(Mod), Mark(Replace) }.FirstOrDefault(x => x != null && game != "" && x.game != "" && Files.Compare(game, x.game) != 0);
+            var game = L.GameVersion(); var old = new[] { Mark(Mod), Mark(Replace) }.FirstOrDefault(x => x != null && game != "" && x.game != "" && (string.IsNullOrEmpty(x.build) ? Files.Compare(game, x.game) != 0 : Builds.Pick(new[] { x.build }, game) == null));
             return old == null ? "" : $"Переклад зроблено для гри {old.game}, а в тебе {game}: частина текстів може бути не українською.";
         }
 
@@ -69,7 +69,7 @@ namespace Sts2Launcher
         }
         static bool Good(UaRelease r) => r != null && r.format == 1 && !string.IsNullOrEmpty(r.version) && !string.IsNullOrEmpty(r.sha256) && Files.GoodPath(r.file);
 
-        class Pack { public UaRelease R; public Dictionary<string, Dictionary<string, object>> Texts = new Dictionary<string, Dictionary<string, object>>(); public string Dir; public List<string> Mods = new List<string>(); }
+        class Pack { public UaRelease R; public Dictionary<string, Dictionary<string, object>> Texts = new Dictionary<string, Dictionary<string, object>>(); public string Dir, Build = ""; public List<string> Mods = new List<string>(); }
         async Task<Pack> Get(string temp, Action<string, double> say)
         {
             if (News == null) await Look(); if (News == null) throw new Oops("Українського перекладу ще немає в репозиторії, або немає зв'язку з GitHub.");
@@ -83,6 +83,17 @@ namespace Sts2Launcher
             var p = new Pack { R = r, Dir = Path.Combine(temp, "pack") }; Launcher.Unzip(zip, p.Dir); var texts = Path.Combine(p.Dir, "texts");
             foreach (var f in Directory.Exists(texts) ? Directory.GetFiles(texts, "*.json") : new string[0])
                 try { p.Texts[Path.GetFileNameWithoutExtension(f)] = Json.Map(File.ReadAllText(f)); } catch (Exception e) { throw new Oops($"У перекладі пошкоджено файл {Path.GetFileName(f)}. Нічого не змінено.\n{e.Message}"); }
+            var range = Builds.Pick(Builds.In(p.Dir).Concat(new[] { r.game }), L.GameVersion()); var own = range == null || range == r.game ? "" : Path.Combine(p.Dir, Builds.Dir, range, "texts");
+            if (own != "" && Directory.Exists(own))
+            {
+                p.Build = range;
+                foreach (var f in Directory.GetFiles(own, "*.json"))
+                {
+                    var name = Path.GetFileNameWithoutExtension(f); Dictionary<string, object> t; if (!p.Texts.TryGetValue(name, out t) || t == null) p.Texts[name] = t = new Dictionary<string, object>();
+                    try { foreach (var x in Json.Map(File.ReadAllText(f))) t[x.Key] = x.Value; } catch (Exception e) { throw new Oops($"У перекладі пошкоджено файл {Path.GetFileName(f)}. Нічого не змінено.\n{e.Message}"); }
+                    File.WriteAllText(Path.Combine(texts, name + ".json"), Json.Write(t));
+                }
+            }
             if (p.Texts.Count == 0 || p.Texts.Values.Any(t => t == null || t.Values.Any(v => !(v is string)))) throw new Oops("У перекладі немає текстів або вони пошкоджені. Нічого не змінено.");
             var mods = Path.Combine(p.Dir, "mods"); if (Directory.Exists(mods)) p.Mods = Directory.GetDirectories(mods).Select(Path.GetFileName).Where(n => Files.GoodId(n) && !Same(n, ModId)).ToList();
             return p;
@@ -93,20 +104,24 @@ namespace Sts2Launcher
         /// <summary>The player turns one way on or off; the other stays as it is.</summary>
         public Task Turn(string way, bool on, Action<string, double> say) => way == Mod ? Set(on, null, true, say) : Set(null, on, true, say);
 
-        /// <summary>Ends a step that was cut short; then a newer translation, or a newer launcher with a newer mod. The language in the game's settings is left alone. True when something was renewed.</summary>
+        /// <summary>The game has moved to another version since the translation was put there, so it may need other texts and another library.</summary>
+        public bool Moved { get { var game = L.GameVersion(); return game != "" && new[] { Mark(Mod), Mark(Replace) }.Any(x => Moved_(x, game)); } }
+        static bool Moved_(UaMark x, string game) { var on = x == null ? "" : string.IsNullOrEmpty(x.on) ? x.game : x.on; return !string.IsNullOrEmpty(on) && game != "" && Files.Compare(on, game) != 0; }
+
+        /// <summary>Ends a step that was cut short; then a newer translation, or a newer launcher with a newer mod, or another version of the game. The language in the game's settings is left alone. True when something was renewed.</summary>
         public async Task<bool> Update(Action<string, double> say)
         {
             var todo = Memory.todo; if (todo != null) { await Set(Part(todo, Mod), Part(todo, Replace), true, say); return true; }
-            if (News == null) return false; UaMark a = Mark(Mod), b = Mark(Replace);
-            bool mod = a != null && (Files.Compare(News.version, a.version) > 0 || !Fresh()), replace = b != null && (Files.Compare(News.version, b.version) > 0 ||
-                (b.mods?.Contains("UkrainianFont") == true && !Fresh("UkrainianFont.dll", "UkrainianFont")));
+            if (News == null && Moved) await Look(); if (News == null) return false; UaMark a = Mark(Mod), b = Mark(Replace); var game = L.GameVersion(); bool any = L.Set.Update;
+            bool mod = a != null && (Moved_(a, game) || any && (Files.Compare(News.version, a.version) > 0 || !Fresh())), replace = b != null && (Moved_(b, game) || any && (Files.Compare(News.version, b.version) > 0 ||
+                b.mods?.Contains("UkrainianFont") == true && !Fresh("UkrainianFont")));
             if (!mod && !replace) return false; await Set(mod ? true : (bool?)null, replace ? true : (bool?)null, false, say); return true;
         }
         static bool? Part(string todo, string way) => todo.Contains(way + "=1") ? true : todo.Contains(way + "=0") ? false : (bool?)null;
-        bool Fresh(string dll = Dll, string id = ModId) {
-            string file = Path.Combine(L.Mods, id, dll);
+        bool Fresh(string id = ModId) {
+            string file = Path.Combine(L.Mods, id, id + ".dll");
             if (!File.Exists(file)) return false;
-            using (var a = typeof(Launcher).Assembly.GetManifestResourceStream(dll)) using (var b = new MemoryStream()) { a.CopyTo(b); return b.ToArray().SequenceEqual(File.ReadAllBytes(file)); } }
+            using (var a = typeof(Launcher).Assembly.GetManifestResourceStream(L.Library(id))) using (var b = new MemoryStream()) { a.CopyTo(b); return b.ToArray().SequenceEqual(File.ReadAllBytes(file)); } }
 
         /// <summary>true: put there or renew, false: take away, null: leave alone.</summary>
         async Task Set(bool? mod, bool? replace, bool language, Action<string, double> say)
@@ -131,10 +146,10 @@ namespace Sts2Launcher
                 else if (ours) { moves.Add(new[] { Rus, Path.Combine(userTemp, "old") }); away = true; }
                 else if (manual) { moves.Add(new[] { Rus, Path.Combine(L.UserData, "rus-ukrainian-" + stamp) }); away = true; } // the player's own files stay as a copy
                 else if (replace == true && Directory.Exists(Rus)) { memory.kept = "rus-before-" + stamp; moves.Add(new[] { Rus, Path.Combine(L.UserData, memory.kept) }); away = true; }
-                var new_ = new UaMark { version = p?.R.version, game = p?.R.game };
+                var new_ = new UaMark { version = p?.R.version, game = p == null ? null : p.Build == "" ? p.R.game : Builds.From(p.Build), build = p?.Build, on = L.GameVersion() };
                 if (mod == true)
                 {
-                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); Launcher.Embedded(Dll, d); Launcher.Embedded(Manifest, d); Launcher.Embedded("VatraSlab-LICENSE.txt", d); License(p, d);
+                    var d = Path.Combine(temp, "new-mod"); Directory.CreateDirectory(d); L.Helper(ModId, d); Launcher.Embedded("VatraSlab-LICENSE.txt", d); License(p, d);
                     File.WriteAllText(Path.Combine(d, "texts.ua"), Json.Write(p.Texts)); File.WriteAllText(Path.Combine(d, MarkFile), Json.Write(new_)); moves.Add(new[] { d, ModDir });
                 }
                 if (replace == true)
@@ -148,8 +163,7 @@ namespace Sts2Launcher
                             var folder = Path.Combine(p.Dir, "mods", id);
                             Directory.CreateDirectory(folder);
                             Launcher.Embedded("VatraSlab-LICENSE.txt", folder);
-                            Launcher.Embedded("UkrainianFont.dll", folder);
-                            Launcher.Embedded("UkrainianFont.json", folder);
+                            L.Helper(id, folder);
                         }
                         var there = Path.Combine(L.Mods, id); if (Directory.Exists(there) && moves.All(m => m[0] != there)) moves.Add(new[] { there, Path.Combine(temp, "old-" + id) });
                         moves.Add(new[] { Path.Combine(p.Dir, "mods", id), there }); new_.mods.Add(id);
@@ -174,7 +188,7 @@ namespace Sts2Launcher
                 }
                 if (replace == false) memory.kept = ""; memory.todo = null;
                 if (language && (free || mod == true || replace == true)) { memory.wrote = Want(false, memory); Speak(memory.wrote); }
-                if (!HasMod && !HasReplace) memory = new UaMemory(); Remember(memory); Files.Log($"translation: mod {HasMod}, replacement {HasReplace}, {p?.R.version}");
+                if (!HasMod && !HasReplace) memory = new UaMemory(); Remember(memory); Files.Log($"translation: mod {HasMod}, replacement {HasReplace}, {p?.R.version} {p?.Build}");
             }
             finally { try { Clean(temp, userTemp); } catch (Exception e) { Files.Log("translation temp: " + e.Message); } }
         }

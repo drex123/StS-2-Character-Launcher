@@ -167,7 +167,7 @@ namespace Sts2Launcher
             try
             {
                 if (Directory.Exists(to)) Directory.Delete(to, true); foreach (var part in new[] { "cards", "clips" }) Directory.CreateDirectory(Path.Combine(to, part));
-                l.Turn(m, true); Directory.CreateDirectory(mod); Launcher.Embedded(Mod + ".dll", mod); Launcher.Embedded(Mod + ".json", mod);
+                l.Turn(m, true); Directory.CreateDirectory(mod); l.Helper(Mod, mod); Builds.Use(m.Dir, id, l.GameVersion());
                 say("Зчитую картки й анімації у фоні…", -1); var mods = new[] { id, Mod };
                 Func<string, bool, Task> read = (part, draw) => Quiet.Run(l.Set.Game, $"launcher-gallery \"{Path.Combine(to, part)}\" {id} {part}", draw, l.Set.Driver, mods, "read-" + part + ".log", stop.Token);
                 var clips = read("clips", true); try { await read("cards", false); } catch { stop.Cancel(); try { await clips; } catch { } throw; }

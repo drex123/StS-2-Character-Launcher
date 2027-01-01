@@ -97,6 +97,39 @@ public static class LookTest
         }
         l = Begin("eng"); Is(!Turn(l, "mod", true) && last.Message.Contains("немає в репозиторії") && !l.Ukr.HasMod, "ua: none published"); Texts("1.0.0", A, false, false); l = Begin(null); Is(Turn(l, "mod", true) && Now() == "ukr" && Turn(l, "mod", false) && Now() == "eng", "ua: a game without a chosen language");
     }
+    // one mod for the stable game and the beta: the launcher puts the right library in place
+    static string Mod(string f) { return Read("game", "mods", "Hero", f); }
+    static void Game(string v) { Put(P("game", "release_info.json"), "{\"version\":\"v" + v + "\"}"); }
+    static void Start(Launcher l) { l.Apply((s, k) => { }).GetAwaiter().GetResult(); }
+    static void TwoGames()
+    {
+        var both = new[] { "0.115.0", "0.111.1-0.113.0", "junk" };
+        foreach (var c in new[] { "0.111.0=", "0.111.1=0.111.1-0.113.0", "0.112.9=0.111.1-0.113.0", "0.113.0=", "0.114.5=", "0.115.0=0.115.0", "1.0.0=0.115.0", "=0.115.0" }) Is((Builds.Pick(both, c.Split('=')[0]) ?? "") == c.Split('=')[1], "two games: pick " + c);
+        var l = Fresh(null, false); Game("0.111.1"); Pack("2.0.0", false, false); var d = P("pack"); // the same package with two libraries, packed by the launcher itself
+        Put(P("pack", "Hero.json"), "{\"id\":\"Hero\",\"name\":\"Hero\",\"version\":\"2.0.0\",\"min_game_version\": \"0.111.1\"}"); Put(P("pack", "Hero.dll"), "old"); Put(P("pack", "builds", "0.111.1-0.113.0", "Hero.dll"), "old"); Put(P("pack", "builds", "0.115.0", "Hero.dll"), "new");
+        var src = P("two"); Directory.CreateDirectory(src); var h = Publish.Add(d, "", "", "", src); Is(h.min_game_version == "0.115.0" && string.Join(",", h.builds) == "0.111.1-0.113.0,0.115.0" && File.ReadAllText(P("pack", "Hero.dll")) == "new", "two games: packed with the newest in place");
+        l.Set.Repos = new List<string> { src }; l.Load().GetAwaiter().GetResult(); h = l.Heroes.Single(); Is(h.builds.Count == 2 && l.Fits(h), "two games: read from the list");
+        l.Set.Mods["Hero"] = true; l.Set.From.Clear(); Is(Install(l, h) && Mod("Hero.dll") == "old" && Mod("Hero.json").Contains("\"0.111.1\""), "two games: installed for the stable one");
+        Game("0.115.0"); Start(l); Is(Mod("Hero.dll") == "new" && Mod("Hero.json").Contains("\"0.115.0\"") && Mod("Hero.json").Contains("\"2.0.0\""), "two games: moved to the beta"); var was = Tree(P("game", "mods")); Start(l); Is(Tree(P("game", "mods")) == was, "two games: a second start changes nothing");
+        Game("0.111.1"); Start(l); Is(Mod("Hero.dll") == "old", "two games: and back"); Game("0.114.0"); Start(l); Is(!l.Fits(h) && Mod("Hero.dll") == "new" && Mod("Hero.json").Contains("\"0.115.0\""), "two games: none suits, the game refuses by itself");
+        l.Set.Options.Add("characters"); Func<long> size = () => new FileInfo(P("game", "mods", "LauncherOptions", "LauncherOptions.dll")).Length; Func<string> asks = () => Read("game", "mods", "LauncherOptions", "LauncherOptions.json");
+        Game("0.111.1"); Start(l); var one = size(); Is(asks().Contains("\"0.111.1\""), "two games: own mod, stable"); Game("0.115.0"); Start(l); Is(size() != one && asks().Contains("\"0.115.0\""), "two games: own mod, beta");
+        Is(Launcher.Needs(h) == "0.111.1 (до 0.113.0) або 0.115.0 чи новіша", "two games: words");
+    }
+    // the translation has other texts and another library for the stable game
+    static void TwoTranslations()
+    {
+        string rus = P("user", "localization_override", "rus"), mod = P("game", "mods", "UkrainianLanguage"); Func<string> t = () => File.ReadAllText(Path.Combine(rus, "cards.json")) + (File.Exists(Path.Combine(rus, "relics.json")) ? "+" : "") + File.ReadAllText(Path.Combine(mod, "texts.ua")).Contains("Старий");
+        Func<string> size = () => Files.Hash(Path.Combine(mod, "UkrainianLanguage.dll")); Func<string> asks = () => File.ReadAllText(Path.Combine(mod, "UkrainianLanguage.json"));
+        Put(P("ua", "builds", "0.111.1-0.113.0", "texts", "cards.json"), "{\"A\":\"Старий\"}"); Put(P("ua", "builds", "0.111.1-0.113.0", "texts", "relics.json"), "{\"R\":\"Їжак\"}");
+        Put(P("ua", "texts", "cards.json"), "{\"A\":\"Їжак\",\"B\":\"Ґава\"}"); var z = P("repo", "translation", "ukrainian.zip"); Directory.CreateDirectory(P("repo", "translation")); File.Delete(z); ZipFile.CreateFromDirectory(P("ua"), z);
+        Put(P("repo", "translation.json"), "{\"format\":1,\"version\":\"1.0.0\",\"game\":\"0.115.0\",\"file\":\"translation/ukrainian.zip\",\"sha256\":\"" + Files.Hash(z) + "\",\"size\":1}");
+        var l = Begin("eng"); Turn(l, "mod", true); Turn(l, "replace", true); var beta = t(); var one = size(); Is(beta.Contains("Їжак") && beta.Contains("Ґава") && beta.EndsWith("}False") && asks().Contains("\"0.115.0\"") && !l.Ukr.Moved && l.Ukr.State() == "", "two translations: the beta");
+        Game("0.111.1"); Is(l.Ukr.Moved && l.Ukr.State() != "", "two translations: the change is seen"); l.Set.Update = false; Is(Renew(l) && !l.Ukr.Moved && l.Ukr.State() == "" && Neat(), "two translations: moved to the stable game");
+        Is(t().Contains("Старий") && t().Contains("Ґава") && t().EndsWith("+True") && size() != one && asks().Contains("\"0.111.1\"") && Now() == "ukr" && File.Exists(P("game", "mods", "UkrainianFont", "UkrainianFont.dll")), "two translations: texts and library"); Is(!Renew(l), "two translations: nothing more to do");
+        Game("0.112.0"); Is(Renew(l) && l.Ukr.State() == "" && t().Contains("Старий"), "two translations: next stable game"); Game("0.115.0"); Is(Renew(l) && t() == beta && size() == one && asks().Contains("\"0.115.0\""), "two translations: and back");
+        Game("0.114.0"); Is(Renew(l) && t() == beta && l.Ukr.State() != "", "two translations: none suits, the player is told"); Game("0.115.0"); l.Set.Update = true; Turn(l, "replace", false); Turn(l, "mod", false); Is(!Directory.Exists(rus) && !Directory.Exists(mod), "two translations: taken away"); Directory.Delete(P("ua"), true);
+    }
     static bool Renewed(Launcher l) { try { return Renew(l); } catch (Exception) { return false; } }
     public static int Main()
     {
@@ -121,7 +154,7 @@ public static class LookTest
             a = Fresh("mine", true); var was = Tree(P("game")); Is(!Install(a, Pack("2.0.0", false, true)) && Tree(P("game")) == was, "damaged download changes nothing");
             using (File.Open(P("game", "mods", "Hero", "interface", "u1.png"), FileMode.Open, FileAccess.Read, FileShare.None)) Is(!Install(a, Pack("2.0.0", false, false)), "locked picture stops the update"); Is(Tree(P("game")) == was, "locked picture: nothing changed");
             Directory.Move(P("game", "mods", "Hero"), P("game", "mods", "Other")); Put(P("game", "mods", "Hero", "x.txt"), "x"); was = Tree(P("game", "mods")); Is(!Install(a, Pack("2.0.0", false, false)) && Tree(P("game", "mods")) == was, "failure at the last step brings the old version back");
-            Translation();
+            TwoGames(); Translation(); TwoTranslations();
         }
         finally { Directory.Delete(T, true); }
         Console.WriteLine((bad == 0 ? "OK " : "FAILED " + bad + " of ") + n + " checks"); return bad;
