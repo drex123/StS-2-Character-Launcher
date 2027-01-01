@@ -5,6 +5,8 @@ The folder or zip holds flat tables {"KEY": "text"} named like the game's own: c
 Only the changed files or keys may be given: the rest is taken from the present translation/ukrainian.zip.
 Our font mod (launcher/ukrainian-mod, build it first) goes with the "Заміна" way; a mod UkrainianType in the source, which does the same, is left out. LICENSE.txt is translation/LICENSE.txt.
 Texts that another version of the game has different lie in builds/<from>-<below>/texts/*.json, see launcher/Builds.cs: only those keys. --stable "<folder of that game>" compares them with its English texts.
+The launcher can only add to texts/, so these hold just what both games know. What the regular game lacks goes to builds/<newest game>/texts/: one unknown key can break it, as the merchant's "blitzFinishedLines" did in 1.9.3.
+For that the "game" in translation.json is written with a "v": without it the launcher takes texts/ alone for the newest game. A text for a version that does not know its key is an error. The source may still be given whole, as before.
 Errors stop the work; warnings do not. --check only looks. --draft writes somewhere else than the repository.
 The English texts are read from the installed game for comparison and are not stored."""
 import sys,json,re,io,zipfile,hashlib,argparse,collections
@@ -95,23 +97,39 @@ def check(T,E,near=()):
    if re.search('[ыэъёЫЭЪЁ]',v):warn.append(f'{at}: російські літери')
  miss=[f'{t}/{k}' for t in E for k in E[t] if k not in T.get(t,{})]
  return err,warn,miss
+def foreign_keys(name,T,E):
+ """texts the game has no key for: it may pick its lines by the beginning of a key and stop at one it does not know"""
+ return [f'{name}: зайвий ключ {t}/{k}, у цій версії гри його немає' for t in sorted(T) for k in T[t] if k not in E.get(t,()) and not k.startswith('EXTENSION.')]
 def main():
  a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);a.add_argument('source');a.add_argument('--version');a.add_argument('--game',default=r'H:\SteamLibrary\steamapps\common\Slay the Spire 2');a.add_argument('--stable');a.add_argument('--check',action='store_true');a.add_argument('--draft');a=a.parse_args()
  out=Path(a.draft) if a.draft else REPO;old=(out if a.draft else REPO)/'translation/ukrainian.zip'
- T,M,L,bad=split(files(a.source));own=split.builds;split.builds={};B=split(files(old))[:3] if old.exists() else ({},{},None);before=split.builds
+ T,M,L,bad=split(files(a.source));own=split.builds
+ for r in [r for r in own if '-' not in r]: # the newest game's own part: one whole table to work with, divided again at the end
+  for t,x in own.pop(r).items():T.setdefault(t,{}).update(x)
+ split.builds={};B=split(files(old))[:3] if old.exists() else ({},{},None);before=split.builds
+ late={(t,k) for r in before if '-' not in r for t in before[r] for k in before[r][t]}
+ whole=bool(before) and not any('-' not in r for r in before)
  for r in {*own,*before}:own[r]={t:{**before.get(r,{}).get(t,{}),**own.get(r,{}).get(t,{})} for t in {*before.get(r,{}),*own.get(r,{})}}
  stale=[f'{r}: {t}/{k}' for r in own for t in own[r] for k,v in own[r][t].items() if T.get(t,{}).get(k,B[0].get(t,{}).get(k))!=B[0].get(t,{}).get(k) and before.get(r,{}).get(t,{}).get(k)==v]
+ for r in [r for r in own if '-' not in r]:
+  for t,x in own.pop(r).items():B[0].setdefault(t,{}).update(x)
+ common={(t,k) for t in B[0] for k in B[0][t]}-late
  given=sum(map(len,T.values()))+sum(len(x) for r in own.values() for x in r.values());changed=sum(B[0].get(t,{}).get(k)!=v for t in T for k,v in T[t].items())
  for t in B[0]:T[t]={**B[0][t],**T.get(t,{})}
  for k in [k for k,v in T.get('rich_presence',{}).items() if '{#%' in v]:del T['rich_presence'][k] # the game's check of replaced texts does not know Steam's own signs and shows an error at every start
  M={n:x for n,x in M.items() if not n.startswith('UkrainianType/')};L=(HERE/'LICENSE.txt').read_bytes();font=REPO/'launcher/ukrainian-mod'
  for n,p in(('.dll',font/'bin/UkrainianFont.dll'),('.json',font/'UkrainianFont.json')):M['UkrainianFont/UkrainianFont'+n]=p.read_bytes()
  M['UkrainianFont/LICENSE.txt']=(font/'fonts/LICENSE.txt').read_bytes();E=game(a.game,'eng');err,warn,miss=check(T,E,[game(a.game,l) for l in('rus','pol')]);err=bad+err
+ err+=foreign_keys('гра',T,E);keep=lambda t,k:(t,k) in common
  if a.stable:
   E2=game(a.stable,'eng');v2=json.loads((Path(a.stable)/'release_info.json').read_text(encoding='utf8'))['version'].lstrip('v')
+  keep=lambda t,k:k in E2.get(t,())
   for r in own:
-   e2,_,m2=check({t:{**T.get(t,{}),**own[r].get(t,{})} for t in {*T,*own[r]}},E2,[game(a.stable,l) for l in('rus','pol')]);err+=[f'{r} ({v2}): {x}' for x in e2];print(f'{r}, гра {v2}: своїх текстів {sum(map(len,own[r].values()))}, без перекладу {len(m2)}');[print('  '+x) for x in m2]
- elif own:print('Тексти для іншої версії гри не перевірено: немає --stable.')
+   V={t:{**{k:v for k,v in T.get(t,{}).items() if keep(t,k)},**own[r].get(t,{})} for t in {*T,*own[r]}};err+=foreign_keys(f'{r} ({v2})',V,E2)
+   e2,_,m2=check(V,E2,[game(a.stable,l) for l in('rus','pol')]);err+=[f'{r} ({v2}): {x}' for x in e2];print(f'{r}, гра {v2}: своїх текстів {sum(map(len,own[r].values()))}, без перекладу {len(m2)}');[print('  '+x) for x in m2]
+ elif own:
+  print('Тексти для іншої версії гри не перевірено: немає --stable. Нові ключі вважаю невідомими їй.')
+  if whole:err.append('тексти ще не поділено між версіями гри, додай --stable')
  if stale:print('Загальний текст змінено, а окремий для іншої версії гри ні, переглянь його:');[print('  '+x) for x in stale]
  g=json.loads((Path(a.game)/'release_info.json').read_text(encoding='utf8'))['version'].lstrip('v');total=sum(map(len,E.values()))
  for name,l in(('ПОМИЛКИ',err),('Попередження',warn),('Немає перекладу (буде англійською або російською)',miss)):
@@ -123,12 +141,16 @@ def main():
  z=io.BytesIO()
  with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as f:
   def put(n,b):i=zipfile.ZipInfo(n,(2026,1,1,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;f.writestr(i,b)
-  for t in sorted(T):put(f'texts/{t}.json',json.dumps(T[t],ensure_ascii=False,indent=1))
+  if own:newest={t:x for t in T if (x:={k:v for k,v in T[t].items() if not keep(t,k)})}
+  else:newest={}
+  if newest:own[g]=newest
+  for t in sorted(T):put(f'texts/{t}.json',json.dumps({k:v for k,v in T[t].items() if k not in newest.get(t,())},ensure_ascii=False,indent=1))
   for r in sorted(own):
    for t in sorted(own[r]):put(f'builds/{r}/texts/{t}.json',json.dumps(own[r][t],ensure_ascii=False,indent=1))
   for n in sorted(M):put('mods/'+n,M[n])
   if L:put('LICENSE.txt',L)
  b=z.getvalue();(out/'translation').mkdir(parents=True,exist_ok=True);(out/'translation/ukrainian.zip').write_bytes(b)
- (out/'translation.json').write_text(json.dumps(dict(format=1,version=a.version,game=g,file='translation/ukrainian.zip',sha256=hashlib.sha256(b).hexdigest(),size=len(b),author=AUTHOR,link=LINK),ensure_ascii=False,indent=2)+'\n',encoding='utf8',newline='\n')
+ (out/'translation.json').write_text(json.dumps(dict(format=1,version=a.version,game='v'+g if newest else g,file='translation/ukrainian.zip',sha256=hashlib.sha256(b).hexdigest(),size=len(b),author=AUTHOR,link=LINK),ensure_ascii=False,indent=2)+'\n',encoding='utf8',newline='\n')
+ if newest:print(f'Лише для гри {g}: {sum(map(len,newest.values()))} текстів, '+', '.join(f'{t} {len(newest[t])}' for t in sorted(newest)))
  print(f'Записано переклад {a.version}: {len(b)//1024} КБ, {out/"translation"/"ukrainian.zip"}');return 0
 if __name__=='__main__':sys.stdout.reconfigure(encoding='utf-8');sys.exit(main())
